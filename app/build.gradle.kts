@@ -9,6 +9,12 @@ plugins {
     alias(libs.plugins.io.sentry)
 }
 
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore/key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
+}
+
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -21,8 +27,8 @@ android {
 
     defaultConfig {
         applicationId = "com.you.plot"
-        versionCode = 3
-        versionName = "1.0.3"
+        versionCode = 4
+        versionName = "1.0.4"
         minSdk = 26
         targetSdk = 37
 
@@ -30,6 +36,15 @@ android {
 
         buildConfigField("String", "OsmUserAgent", "\"${localProperties.getProperty("OSM_USER_AGENT") ?: ""}\"")
         buildConfigField("String", "PaystackSecret", "\"${localProperties.getProperty("PAYSTACK_SECRET_KEY") ?: ""}\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String
+            keyPassword = keystoreProperties["keyPassword"] as String
+            storePassword = keystoreProperties["storePassword"] as String
+            storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }
+        }
     }
 
     buildTypes {
