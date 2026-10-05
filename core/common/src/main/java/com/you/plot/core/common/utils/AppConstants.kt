@@ -25,7 +25,11 @@ object MapConstants {
     const val NOMINATIM_BASE = "https://nominatim.openstreetmap.org/"
     const val PHOTON_BASE = "https://photon.komoot.io"
     const val OSRM_ROUTER = "https://router.project-osrm.org/route/v1/driving"
-    const val OPEN_ELEVATION = "https://api.open-elevation.com/api/v1/lookup"
+
+    // Elevation providers, tried in this order. Both are free, keyless and accept 100 points per call.
+    const val ELEVATION_OPEN_METEO = "https://api.open-meteo.com/v1/elevation"
+    const val ELEVATION_OPEN_TOPO_DATA = "https://api.opentopodata.org/v1/srtm30m"
+    const val ELEVATION_MAX_POINTS = 100
 }
 
 object PrefConstants {

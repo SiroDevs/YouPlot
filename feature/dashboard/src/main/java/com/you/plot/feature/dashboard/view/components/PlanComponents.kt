@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -133,13 +132,13 @@ fun DashboardPlanItem(
                 )
             }
 
-            if (!isPast) {
-                IconButton(onClick = onStartTracking) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Start tracking",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp))
-                }
-            }
+//            if (!isPast) {
+//                IconButton(onClick = onStartTracking) {
+//                    Icon(Icons.Default.PlayArrow, contentDescription = "Start tracking",
+//                        tint = MaterialTheme.colorScheme.primary,
+//                        modifier = Modifier.size(28.dp))
+//                }
+//            }
         }
     }
 }

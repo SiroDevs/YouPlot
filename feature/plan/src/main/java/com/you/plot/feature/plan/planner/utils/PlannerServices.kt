@@ -2,6 +2,8 @@ package com.you.plot.feature.plan.planner.utils
 
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.Event
+import com.you.plot.core.domain.schedule.ScheduleNames
+import com.you.plot.core.domain.schedule.eventOrder
 
 /**
  * Pure helpers extracted from [com.you.plot.feature.plan.planner.viewmodel.PlannerViewModel]
@@ -41,11 +43,25 @@ fun cloneTemplateCustomEvents(
     val offset = newStartTime - template.startDate
     return template.events
         .filter { it.waypointId == null }
+        // The generator recreates begin/end/breakfast/lunch/pitstops itself; don't copy them twice.
+        .filterNot { ScheduleNames.isGenerated(it.name) }
         .map { it.copy(id = 0L, planId = 0L, plannedTime = it.plannedTime + offset) }
 }
 
-/** Merge and reorder generated + custom events, giving each a fresh sequential index. */
+/**
+ * Merge and reorder generated + custom events, giving each a fresh sequential index.
+ * Ids are reset to 0 (the editor uses temporary ids) so the database assigns real ones.
+ */
 fun mergeAndOrder(generated: List<Event>, custom: List<Event>): List<Event> =
     (generated + custom)
-        .sortedWith(compareBy({ it.dayNumber }, { it.plannedTime }))
-        .mapIndexed { i, e -> e.copy(orderIndex = i) }
+        .sortedWith(eventOrder)
+        .mapIndexed { i, e -> e.copy(id = 0L, orderIndex = i) }
+
+/** Applies [updated] (matched by id) over both event lists, leaving membership of each list unchanged. */
+fun PlannerUiState.withEvents(updated: List<Event>): PlannerUiState {
+    val byId = updated.associateBy { it.id }
+    return copy(
+        generatedEvents = generatedEvents.map { byId[it.id] ?: it },
+        customEvents = customEvents.map { byId[it.id] ?: it },
+    )
+}

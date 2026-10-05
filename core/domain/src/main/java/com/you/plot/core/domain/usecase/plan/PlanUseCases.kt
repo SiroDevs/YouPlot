@@ -4,6 +4,10 @@ import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.Event
 import com.you.plot.core.domain.repos.PlanRepo
 import com.you.plot.core.domain.repos.RouteRepo
+import com.you.plot.core.domain.schedule.ScheduleNames
+import com.you.plot.core.domain.schedule.StopSpec
+import com.you.plot.core.domain.schedule.dayDurationMinutes
+import com.you.plot.core.domain.schedule.resolveStops
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -92,59 +96,68 @@ class ClonePlanUseCase @Inject constructor(
     }
 }
 
-/** Generates a default daily schedule from route + speed parameters */
+/**
+ * Generates the daily schedule from route + speed parameters and the stops the user described
+ * in the schedule generator (breakfast, lunch, pitstops).
+ *
+ * Every day gets a "Begin activity" event, the stops (named Breakfast / Lunch / Pitstop n, never
+ * by map location) and an "End of activity" event. Stops repeat on each day, measured from that
+ * day's start. Generated events carry temporary negative ids so the editor can tell them apart;
+ * the planner resets them to 0 before saving so the database assigns real ones.
+ */
 class GenerateEventsUseCase @Inject constructor(
     private val routeRepo: RouteRepo,
 ) {
-    suspend operator fun invoke(plan: ActivityPlan): List<Event> {
+    suspend operator fun invoke(
+        plan: ActivityPlan,
+        stops: List<StopSpec> = emptyList(),
+    ): List<Event> {
         val route = routeRepo.getRouteById(plan.routeId) ?: return emptyList()
         val events = mutableListOf<Event>()
         val distancePerDay = if (plan.avgDailyDist > 0)
             plan.avgDailyDist else route.totalDist / plan.numberOfDays
+        val speed = plan.avgSpeed.coerceAtLeast(1.0)
+        val resolved = resolveStops(stops, speed, distancePerDay)
+        val minutesPerDay = dayDurationMinutes(distancePerDay, speed, resolved)
 
         var dayStart = plan.startDate
         var cumulativeDistance = 0.0
         var orderIndex = 0
+        var tempId = -1L
 
         for (day in 1..plan.numberOfDays) {
             events += Event(
+                id = tempId--,
                 planId = plan.id,
                 dayNumber = day,
-                name = "Begin activity",
+                name = ScheduleNames.BEGIN,
                 plannedTime = dayStart,
                 duration = 0,
                 distCovered = cumulativeDistance,
                 orderIndex = orderIndex++,
             )
 
-            val dayEndDistance = cumulativeDistance + distancePerDay
-            route.waypoints
-                .filter { it.orderIndex > 0 }
-                .forEach { waypoint ->
-                    val waypointDistance = waypoint.orderIndex.toDouble() /
-                            route.waypoints.size * route.totalDist
-                    if (waypointDistance in cumulativeDistance..dayEndDistance) {
-                        val hoursFromStart = (waypointDistance - cumulativeDistance) / plan.avgSpeed
-                        events += Event(
-                            planId = plan.id,
-                            dayNumber = day,
-                            name = waypoint.name,
-                            waypointId = waypoint.id,
-                            plannedTime = dayStart + (hoursFromStart * 3_600_000).toLong(),
-                            duration = if (waypoint.isStopPlanned) 15 else 0,
-                            distCovered = waypointDistance,
-                            orderIndex = orderIndex++,
-                        )
-                    }
-                }
+            resolved.forEach { stop ->
+                events += Event(
+                    id = tempId--,
+                    planId = plan.id,
+                    dayNumber = day,
+                    name = stop.name,
+                    plannedTime = dayStart + (stop.minutesFromStart * 60_000).toLong(),
+                    duration = stop.durationMin,
+                    distCovered = (cumulativeDistance + stop.distKm).coerceAtMost(route.totalDist),
+                    orderIndex = orderIndex++,
+                )
+            }
 
-            val hoursForDay = distancePerDay / plan.avgSpeed
-            val dayEndMillis = dayStart + (hoursForDay * 3_600_000).toLong()
+            val dayEndMillis = dayStart + (minutesPerDay * 60_000).toLong()
+            val dayEndDistance = cumulativeDistance + distancePerDay
 
             events += Event(
+                id = tempId--,
                 planId = plan.id,
                 dayNumber = day,
-                name = "End of activity — Day $day",
+                name = ScheduleNames.end(day),
                 plannedTime = dayEndMillis,
                 duration = 0,
                 distCovered = dayEndDistance.coerceAtMost(route.totalDist),

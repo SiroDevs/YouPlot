@@ -24,12 +24,19 @@ import com.you.plot.core.domain.entity.Event
 import java.util.Date
 
 @Composable
-fun EventRow(event: Event, isCustom: Boolean, onRemove: () -> Unit) {
+fun EventRow(
+    event: Event,
+    isCustom: Boolean,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+    isDragging: Boolean = false,
+) {
     Card(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         colors = if (isCustom)
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
         else CardDefaults.cardColors(),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDragging) 8.dp else 0.dp),
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

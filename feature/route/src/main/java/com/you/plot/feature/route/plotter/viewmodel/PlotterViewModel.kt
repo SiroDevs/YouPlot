@@ -202,6 +202,18 @@ class PlotterViewModel @Inject constructor(
                 )
             }
 
+            // Stage 3: a searched place becomes a via-waypoint. Clear the box so the user can
+            // immediately search for the next one, and pan (not zoom) the map to the new pin.
+            PlotterStage.STAGE_3 -> _state.update {
+                it.copy(
+                    manualWaypoints = it.manualWaypoints + result.latLng,
+                    searchQuery = "",
+                    searchResults = emptyList(),
+                    focusPoint = result.latLng,
+                    focusNonce = it.focusNonce + 1,
+                )
+            }
+
             else -> {}
         }
     }

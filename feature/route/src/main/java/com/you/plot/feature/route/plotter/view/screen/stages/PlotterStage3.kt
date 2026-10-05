@@ -27,6 +27,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.designsystem.theme.AppTheme
+import com.you.plot.core.domain.entity.WaypointSearchResult
+import com.you.plot.core.ui.maps.LocationSearchBar
 import com.you.plot.feature.route.plotter.utils.PlotterUiState
 import com.you.plot.feature.route.plotter.view.components.RouteTypeCard
 import com.you.plot.feature.route.plotter.viewmodel.PlotterViewModel
@@ -39,6 +41,10 @@ fun PlotterStage3(state: PlotterUiState, vm: PlotterViewModel) {
         onRoundTripChange = vm::setRoundTrip,
         onToggleSuggestedWaypoints = vm::toggleSuggestedWaypoints,
         onRemoveManualWaypoint = vm::removeManualWaypoint,
+        onQryClear = vm::onQryClear,
+        onSearch = vm::onSearch,
+        onSearchResultSelected = vm::onWaypointSearchResultSelected,
+        onCountrySelected = vm::setCountryCode,
     )
 }
 
@@ -48,12 +54,34 @@ private fun PlotterStage3Content(
     onRoundTripChange: (Boolean) -> Unit,
     onToggleSuggestedWaypoints: (Boolean) -> Unit,
     onRemoveManualWaypoint: (Int) -> Unit,
+    onQryClear: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    onSearchResultSelected: (WaypointSearchResult) -> Unit = {},
+    onCountrySelected: (String) -> Unit = {},
 ) {
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0f)),
     ) {
+        // Search for a place to add as a waypoint (tapping the map works too). Hidden when the
+        // auto-suggested waypoints are in use, since those can't be edited.
+        if (!state.useSuggestedWaypoints) {
+            LocationSearchBar(
+                query = state.searchQuery,
+                onQryChange = onQryClear,
+                onSearch = onSearch,
+                results = state.searchResults,
+                isSearching = state.isSearching,
+                placeholder = "Search a place to add as a waypoint ...",
+                onResultSelected = onSearchResultSelected,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                selectedCtryCode = state.selectedCtryCode,
+                onCountrySelected = onCountrySelected,
+                onChooseOnMap = onQryClear,
+            )
+        }
+
         Column(
             Modifier
                 .fillMaxWidth()
@@ -119,7 +147,7 @@ private fun PlotterStage3Content(
 
             if (!state.useSuggestedWaypoints) {
                 Text(
-                    "Tap the map to add waypoints manually",
+                    "Search above or tap the map to add waypoints",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

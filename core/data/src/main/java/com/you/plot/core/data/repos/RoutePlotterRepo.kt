@@ -17,6 +17,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -246,61 +247,98 @@ class PlotterRepo @Inject constructor(
         }
     }
 
+    /**
+     * Samples the route geometry and looks up an elevation for each sample.
+     *
+     * Providers are tried in order (Open-Meteo, then Open-Topo-Data). If every provider
+     * fails we return a flat profile spanning the route so downstream stats degrade to
+     * zero gain/loss instead of crashing.
+     */
     suspend fun fetchElevationPoints(
         decodedPoints: List<LatLng>,
         distKm: Double,
     ): List<ElevationPoint> = withContext(Dispatchers.IO) {
-        runCatching {
-            val sampled = sampleGeometry(decodedPoints, targetCount = 100)
-            val locationsJson = JSONArray().apply {
-                sampled.forEach { p ->
-                    put(JSONObject().apply {
-                        put("latitude", p.latitude)
-                        put("longitude", p.longitude)
-                    })
-                }
-            }
-            val body = JSONObject().put("locations", locationsJson).toString()
+        if (decodedPoints.isEmpty()) return@withContext emptyList()
 
-            val conn = (URL(MapConstants.OPEN_ELEVATION)
-                .openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                doOutput = true
-            }
-            conn.outputStream.use { it.write(body.toByteArray()) }
-            val json = JSONObject(conn.inputStream.bufferedReader().readText())
-            conn.disconnect()
+        val sampled = sampleGeometry(decodedPoints, MapConstants.ELEVATION_MAX_POINTS)
+        val elevations = runCatching { fetchOpenMeteoElevations(sampled) }
+            .onFailure { it.printStackTrace() }
+            .getOrNull()
+            ?: runCatching { fetchOpenTopoDataElevations(sampled) }
+                .onFailure { it.printStackTrace() }
+                .getOrNull()
 
-            val results = json.getJSONArray("results")
-            var cumDist = 0.0
-            (0 until results.length()).map { i ->
-                if (i > 0) {
-                    cumDist += haversineKm(sampled[i - 1], sampled[i])
-                }
-                ElevationPoint(
-                    dist = cumDist,
-                    elevation = results.getJSONObject(i).getDouble("elevation"),
-                )
-            }
-        }.getOrElse { e ->
-            // Open-Elevation was unreachable / errored out. Return a flat profile that
-            // spans the route distance so downstream stats degrade to zero gain/loss
-            // instead of recursing into a stack overflow.
-            e.printStackTrace()
-            if (decodedPoints.isEmpty()) emptyList()
-            else listOf(
+        if (elevations == null) {
+            return@withContext listOf(
                 ElevationPoint(dist = 0.0, elevation = 0.0),
                 ElevationPoint(dist = distKm, elevation = 0.0),
             )
+        }
+
+        var cumDist = 0.0
+        sampled.mapIndexed { i, p ->
+            if (i > 0) cumDist += haversineKm(sampled[i - 1], p)
+            ElevationPoint(dist = cumDist, elevation = elevations[i])
+        }
+    }
+
+    /** GET https://api.open-meteo.com/v1/elevation?latitude=a,b&longitude=c,d -> {"elevation":[..]} */
+    private fun fetchOpenMeteoElevations(points: List<LatLng>): List<Double> {
+        val lats = points.joinToString(",") { "%.5f".format(Locale.US, it.latitude) }
+        val lngs = points.joinToString(",") { "%.5f".format(Locale.US, it.longitude) }
+        val url = "${MapConstants.ELEVATION_OPEN_METEO}?latitude=$lats&longitude=$lngs"
+        val arr = JSONObject(httpGet(url)).getJSONArray("elevation")
+        require(arr.length() == points.size) { "Open-Meteo returned ${arr.length()} of ${points.size} points" }
+        return fillGaps(List(arr.length()) { i -> arr.optDouble(i, Double.NaN) })
+    }
+
+    /** GET https://api.opentopodata.org/v1/srtm30m?locations=lat,lng|lat,lng -> {"results":[{"elevation":..}]} */
+    private fun fetchOpenTopoDataElevations(points: List<LatLng>): List<Double> {
+        val locations = points.joinToString("|") {
+            "%.5f,%.5f".format(Locale.US, it.latitude, it.longitude)
+        }
+        val url = "${MapConstants.ELEVATION_OPEN_TOPO_DATA}?locations=${URLEncoder.encode(locations, "UTF-8")}"
+        val json = JSONObject(httpGet(url))
+        require(json.optString("status") == "OK") { "Open-Topo-Data status: ${json.optString("status")}" }
+        val results = json.getJSONArray("results")
+        require(results.length() == points.size) { "Open-Topo-Data returned ${results.length()} of ${points.size} points" }
+        return fillGaps(List(results.length()) { i ->
+            val obj = results.getJSONObject(i)
+            if (obj.isNull("elevation")) Double.NaN else obj.getDouble("elevation")
+        })
+    }
+
+    /** Points with no DEM coverage come back null/NaN; carry the neighbouring value across. */
+    private fun fillGaps(raw: List<Double>): List<Double> {
+        val firstValid = raw.firstOrNull { !it.isNaN() } ?: error("No elevation data returned")
+        var last = firstValid
+        return raw.map { v -> if (v.isNaN()) last else v.also { last = it } }
+    }
+
+    private fun httpGet(url: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", osmUserAgent)
+            setRequestProperty("Accept", "application/json")
+            connectTimeout = 10_000
+            readTimeout = 20_000
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = conn.errorStream?.bufferedReader()?.readText().orEmpty().take(200)
+                error("HTTP $code from ${url.substringBefore('?')}: $err")
+            }
+            return conn.inputStream.bufferedReader().readText()
+        } finally {
+            conn.disconnect()
         }
     }
 
     private fun sampleGeometry(geom: List<LatLng>, targetCount: Int): List<LatLng> {
         if (geom.size <= targetCount) return geom
-        val step = geom.size.toDouble() / targetCount
-        return List(targetCount) { i -> geom[minOf((i * step).toInt(), geom.size - 1)] }
+        // Spread samples evenly and always include the final point so the profile reaches the finish.
+        val step = (geom.size - 1).toDouble() / (targetCount - 1)
+        return List(targetCount) { i -> geom[minOf(Math.round(i * step).toInt(), geom.size - 1)] }
     }
 }

@@ -162,6 +162,8 @@ fun PlotterScreen(
                     onMapTap = if (state.stage.mapsAreTappable) viewModel::onMapTap else { _ -> },
                     onWaypointMoved = if (state.stage == PlotterStage.STAGE_3) viewModel::onWaypointMoved else null,
                     onWaypointDelete = if (state.stage == PlotterStage.STAGE_3) viewModel::removeManualWaypoint else null,
+                    focusPoint = state.focusPoint,
+                    focusNonce = state.focusNonce,
                 )
 
             AnimatedContent(

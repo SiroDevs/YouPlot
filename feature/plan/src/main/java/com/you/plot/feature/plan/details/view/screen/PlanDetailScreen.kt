@@ -13,16 +13,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -143,13 +140,13 @@ fun PlanDetailScreen(
                 },
             )
         },
-        floatingActionButton = {
-            state.plan?.let { plan ->
-                FloatingActionButton(onClick = { onStartTracking(plan.id) }) {
-                    Icon(Icons.Default.PlayArrow, "Start tracking")
-                }
-            }
-        }
+//        floatingActionButton = {
+//            state.plan?.let { plan ->
+//                FloatingActionButton(onClick = { onStartTracking(plan.id) }) {
+//                    Icon(Icons.Default.PlayArrow, "Start tracking")
+//                }
+//            }
+//        }
     ) { padding ->
         if (state.isLoading) {
             Box(Modifier

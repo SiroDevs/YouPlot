@@ -6,6 +6,11 @@ import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.Event
 import com.you.plot.core.domain.entity.Route
+import com.you.plot.core.domain.schedule.EventEdit
+import com.you.plot.core.domain.schedule.StopSpec
+import com.you.plot.core.domain.schedule.applyEventEdit
+import com.you.plot.core.domain.schedule.moveEventInDay
+import com.you.plot.core.domain.schedule.resolveDayOverlaps
 import com.you.plot.core.domain.usecase.plan.DeletePlanUseCase
 import com.you.plot.core.domain.usecase.plan.GenerateEventsUseCase
 import com.you.plot.core.domain.usecase.plan.GetAllPlansUseCase
@@ -16,6 +21,7 @@ import com.you.plot.feature.plan.planner.utils.PlannerUiState
 import com.you.plot.feature.plan.planner.utils.cloneTemplateCustomEvents
 import com.you.plot.feature.plan.planner.utils.mergeAndOrder
 import com.you.plot.feature.plan.planner.utils.toDraftPlan
+import com.you.plot.feature.plan.planner.utils.withEvents
 import com.you.plot.feature.plan.planner.utils.validateDetailsStep
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -167,18 +173,8 @@ class PlannerViewModel @Inject constructor(
 
             1 -> {
                 s.validateDetailsStep()?.let { setError(it); return }
-                _state.update { it.copy(isGenerating = true) }
-                viewModelScope.launch {
-                    runCatching { generateEvents() }
-                        .onFailure { e ->
-                            _state.update {
-                                it.copy(
-                                    isGenerating = false,
-                                    error = "Failed to generate schedule: ${e.message}",
-                                )
-                            }
-                        }
-                }
+                // Ask about breakfast / lunch / other stops first; generation happens in generateSchedule().
+                _state.update { it.copy(showScheduleDialog = true) }
             }
 
             2 -> _state.update { it.copy(currentStep = 3) }
@@ -187,13 +183,50 @@ class PlannerViewModel @Inject constructor(
 
     fun prevStep() = _state.update { it.copy(currentStep = (it.currentStep - 1).coerceAtLeast(0)) }
 
-    private suspend fun generateEvents() {
+    fun dismissScheduleDialog() = _state.update { it.copy(showScheduleDialog = false) }
+
+    /** Called by the "plan your stops" popup with the user's breakfast / lunch / pitstop answers. */
+    fun generateSchedule(stops: List<StopSpec>) {
+        _state.update { it.copy(showScheduleDialog = false, isGenerating = true) }
+        viewModelScope.launch {
+            runCatching { generateEvents(stops) }
+                .onFailure { e ->
+                    _state.update {
+                        it.copy(
+                            isGenerating = false,
+                            error = "Failed to generate schedule: ${e.message}",
+                        )
+                    }
+                }
+        }
+    }
+
+    /** Quick edit from the schedule list: see [applyEventEdit] for how time / km / later events react. */
+    fun updateEvent(eventId: Long, edit: EventEdit) = _state.update { s ->
+        s.withEvents(applyEventEdit(s.generatedEvents + s.customEvents, eventId, edit, s.avgSpeed))
+    }
+
+    /** Live swap while an event is being dragged. [from] / [to] are positions in the selected day's list. */
+    fun moveEvent(from: Int, to: Int) = _state.update { s ->
+        s.withEvents(moveEventInDay(s.generatedEvents + s.customEvents, s.selectedDay, from, to))
+    }
+
+    /** Drag finished: push back any events a longer stop now overlaps. */
+    fun finishEventMove() = _state.update { s ->
+        s.withEvents(resolveDayOverlaps(s.generatedEvents + s.customEvents, s.selectedDay))
+    }
+
+    private suspend fun generateEvents(stops: List<StopSpec>) {
         val s = _state.value
         val routeId = s.selectedRoute?.id ?: s.selectedTemplate?.routeId ?: run {
+            _state.update { it.copy(isGenerating = false) }
             setError("No route associated"); return
         }
-        val events = generateEventsUseCase(s.toDraftPlan(routeId))
+        val events = generateEventsUseCase(s.toDraftPlan(routeId), stops)
+        // Template events arrive with id 0; give each a unique temporary id (below the generated ones).
+        var nextTempId = (events.minOfOrNull { it.id } ?: 0L).coerceAtMost(0L) - 1
         val templateCustom = cloneTemplateCustomEvents(s.selectedTemplate, s.startTime)
+            .map { it.copy(id = nextTempId--) }
         _state.update {
             it.copy(
                 generatedEvents = events,

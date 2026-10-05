@@ -4,6 +4,7 @@ import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.Event
 import com.you.plot.core.domain.entity.Route
+import com.you.plot.core.domain.schedule.eventOrder
 import java.util.Calendar
 
 enum class PlanSource { ROUTE, TEMPLATE }
@@ -29,6 +30,8 @@ data class PlannerUiState(
     val currentStep: Int = 0,
     val isSaving: Boolean = false,
     val isGenerating: Boolean = false,
+    /** Shows the step-by-step "plan your stops" popup. */
+    val showScheduleDialog: Boolean = false,
     val savedPlanId: Long? = null,
     val error: String? = null,
 ) {
@@ -46,7 +49,7 @@ data class PlannerUiState(
     val eventsForSelectedDay: List<Event>
         get() = (generatedEvents + customEvents)
             .filter { it.dayNumber == selectedDay }
-            .sortedBy { it.plannedTime }
+            .sortedWith(eventOrder)
 
     /** Total distance covered by the end of the selected day */
     val dayTotalDist: Double

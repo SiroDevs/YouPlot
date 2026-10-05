@@ -20,17 +20,22 @@ class StartActivityUseCase @Inject constructor(
         val plan = requireNotNull(planRepo.getPlanById(planId)) { "Plan not found" }
         val route = requireNotNull(routeRepo.getRouteById(plan.routeId)) { "Route not found" }
 
+        val nowMs = System.currentTimeMillis()
+        // Generated schedules name stops Breakfast / Lunch / Pitstop n instead of linking them to
+        // map waypoints, so when a waypoint has no event, estimate its arrival from distance and speed.
+        val speed = plan.avgSpeed.coerceAtLeast(1.0)
         val waypointProgress = route.waypoints.map { wp ->
             val event = plan.events.firstOrNull { it.waypointId == wp.id }
+            val estimated = event?.plannedTime
+                ?: (nowMs + (wp.distFromStart / speed * 3_600_000L).toLong())
             WaypointProgress(
                 waypoint = wp,
-                plannedArrival = event?.plannedTime ?: System.currentTimeMillis(),
-                estimatedArrival = event?.plannedTime ?: System.currentTimeMillis(),
+                plannedArrival = estimated,
+                estimatedArrival = estimated,
                 distRemaining = route.totalDist,
             )
         }
 
-        val nowMs = System.currentTimeMillis()
         // Estimated completion = start + (total distance / avg speed) hours
         val estimatedCompletion =
             nowMs + ((route.totalDist / plan.avgSpeed) * 3_600_000L).toLong()

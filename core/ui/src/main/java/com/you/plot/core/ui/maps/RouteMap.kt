@@ -46,7 +46,6 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
-import kotlin.math.max
 import androidx.core.graphics.drawable.toDrawable
 import kotlinx.coroutines.Dispatchers
 
@@ -67,6 +66,13 @@ fun RouteMap(
     onMapTap: (LatLng) -> Unit,
     onWaypointMoved: ((index: Int, newLatLng: LatLng) -> Unit)? = null,
     onWaypointDelete: ((index: Int) -> Unit)? = null,
+    /**
+     * Pans (never zooms) to this point when [focusNonce] changes, but only if the point is
+     * currently off-screen. Used when a waypoint is added from search so the user sees it
+     * without the map jumping around.
+     */
+    focusPoint: LatLng? = null,
+    focusNonce: Int = 0,
 ) {
     val context = LocalContext.current
 
@@ -144,7 +150,7 @@ fun RouteMap(
         if (locIdx >= 0) mapView.overlays.add(locIdx, tap) else mapView.overlays.add(0, tap)
     }
 
-    LaunchedEffect(startPoint, endPoint, waypoints, candidates, selectedCandidateId, isRoundTrip) {
+    LaunchedEffect(startPoint, endPoint, waypoints, candidates, selectedCandidateId, isRoundTrip, startPointName, endPointName) {
         val tapOverlay = mapView.overlays.firstOrNull { it is MapEventsOverlay }
         val hasMyLoc = mapView.overlays.contains(myLocationOverlay)
         mapView.overlays.clear()
@@ -215,7 +221,12 @@ fun RouteMap(
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             })
         }
+        mapView.invalidate()
+    }
 
+    // Camera fitting is deliberately NOT keyed on [waypoints]: adding, moving or deleting a
+    // waypoint must never move the camera. We only re-fit when the start/end/route change.
+    LaunchedEffect(startPoint, endPoint, candidates, selectedCandidateId) {
         val selectedCandidate = candidates.firstOrNull { it.id == selectedCandidateId }
 
         when {
@@ -234,13 +245,9 @@ fun RouteMap(
             }
 
             startPoint != null && endPoint != null -> {
-                val allPts = listOfNotNull(startPoint, endPoint) + waypoints
-                val bbox = boundingBox(*allPts.toTypedArray())
+                val bbox = boundingBox(startPoint, endPoint)
                 if (bbox != null) {
-                    val padding = max(
-                        120,
-                        if (bbox.latSpan < 0.05 && bbox.lngSpan < 0.05) 200 else 120,
-                    )
+                    val padding = if (bbox.latSpan < 0.05 && bbox.lngSpan < 0.05) 200 else 120
                     mapView.post {
                         mapView.zoomToBoundingBox(
                             BoundingBox(bbox.maxLat, bbox.maxLng, bbox.minLat, bbox.minLng),
@@ -248,19 +255,6 @@ fun RouteMap(
                             padding,
                             MapConstants.WAYPOINT_ZOOM,
                             500L,
-                        )
-                    }
-                }
-            }
-
-            startPoint != null && waypoints.isNotEmpty() -> {
-                val allPts = listOf(startPoint) + waypoints
-                val bbox = boundingBox(*allPts.toTypedArray())
-                if (bbox != null) {
-                    mapView.post {
-                        mapView.zoomToBoundingBox(
-                            BoundingBox(bbox.maxLat, bbox.maxLng, bbox.minLat, bbox.minLng),
-                            true, 160, MapConstants.WAYPOINT_ZOOM, 400L,
                         )
                     }
                 }
@@ -276,7 +270,15 @@ fun RouteMap(
                 }
             }
         }
-        mapView.invalidate()
+    }
+
+    // Pan-only focus (keeps the current zoom). Skipped when the point is already visible.
+    LaunchedEffect(focusNonce) {
+        val target = focusPoint ?: return@LaunchedEffect
+        mapView.post {
+            val geo = GeoPoint(target.latitude, target.longitude)
+            if (!mapView.boundingBox.contains(geo)) mapView.controller.animateTo(geo)
+        }
     }
 
     AndroidView(factory = { mapView }, modifier = modifier)

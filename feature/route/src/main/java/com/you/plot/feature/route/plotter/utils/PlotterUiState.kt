@@ -37,6 +37,9 @@ data class PlotterUiState(
     val needsLocationPermission: Boolean = false,
     val error: String? = null,
     val savedStartPoints: List<StartPoint> = emptyList(),
+    /** Set when a waypoint is added from search; the map pans (without zooming) to it. */
+    val focusPoint: LatLng? = null,
+    val focusNonce: Int = 0,
 ) {
     val activeWaypoints: List<LatLng>
         get() = if (useSuggestedWaypoints) suggestedWaypoints else manualWaypoints

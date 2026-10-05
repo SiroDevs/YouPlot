@@ -16,10 +16,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localProperties.load(localPropertiesFile.inputStream())
-}
+localProperties.load(project.rootProject.file("local.properties").inputStream())
 
 android {
     compileSdk = 37
@@ -27,8 +24,8 @@ android {
 
     defaultConfig {
         applicationId = "com.you.plot"
-        versionCode = 4
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.6"
         minSdk = 26
         targetSdk = 37
 
@@ -59,6 +56,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

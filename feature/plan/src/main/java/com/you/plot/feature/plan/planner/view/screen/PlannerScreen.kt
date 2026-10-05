@@ -30,6 +30,7 @@ import com.you.plot.core.designsystem.theme.AppTheme
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.ui.action.AppTopBar
 import com.you.plot.feature.plan.planner.utils.PlannerUiState
+import com.you.plot.feature.plan.planner.view.components.ScheduleGeneratorDialog
 import com.you.plot.feature.plan.planner.view.screen.steps.PlannerStep0
 import com.you.plot.feature.plan.planner.view.screen.steps.PlannerStep1
 import com.you.plot.feature.plan.planner.view.screen.steps.PlannerStep2
@@ -64,6 +65,17 @@ fun PlannerScreen(
             }
         },
     )
+
+    if (state.showScheduleDialog) {
+        ScheduleGeneratorDialog(
+            avgSpeed = state.avgSpeed,
+            dayDistKm = state.avgDailyDist,
+            numberOfDays = state.numberOfDays,
+            startMinuteOfDay = state.startHour * 60 + state.startMinute,
+            onDismiss = viewModel::dismissScheduleDialog,
+            onGenerate = viewModel::generateSchedule,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

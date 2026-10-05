@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -18,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,11 +32,14 @@ import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.designsystem.theme.AppTheme
 import com.you.plot.core.domain.entity.Event
 import com.you.plot.core.domain.entity.Route
+import com.you.plot.core.domain.schedule.EventEdit
+import com.you.plot.core.domain.schedule.canMoveEvent
 import com.you.plot.core.ui.general.DayTimeline
 import com.you.plot.feature.plan.planner.utils.PlannerUiState
 import com.you.plot.feature.plan.planner.view.components.AddEventDialog
 import com.you.plot.feature.plan.planner.view.components.DaySummaryCard
-import com.you.plot.feature.plan.planner.view.components.EventRow
+import com.you.plot.feature.plan.planner.view.components.EditEventDialog
+import com.you.plot.feature.plan.planner.view.components.ReorderableEventList
 import com.you.plot.feature.plan.planner.viewmodel.PlannerViewModel
 
 @Composable
@@ -49,6 +52,9 @@ internal fun PlannerStep2(state: PlannerUiState, vm: PlannerViewModel) {
         },
         onRemoveCustomEvent = vm::removeCustomEvent,
         onRemoveGeneratedEvent = vm::removeGeneratedEvent,
+        onUpdateEvent = vm::updateEvent,
+        onMoveEvent = vm::moveEvent,
+        onFinishMove = vm::finishEventMove,
     )
 }
 
@@ -59,8 +65,32 @@ private fun PlannerStep2Content(
     onAddCustomEvent: (name: String, hour: Int, minute: Int, duration: Int) -> Unit,
     onRemoveCustomEvent: (Long) -> Unit,
     onRemoveGeneratedEvent: (Long) -> Unit,
+    onUpdateEvent: (eventId: Long, edit: EventEdit) -> Unit,
+    onMoveEvent: (from: Int, to: Int) -> Unit,
+    onFinishMove: () -> Unit,
 ) {
     var showAddEventDialog by remember { mutableStateOf(false) }
+    var editingEventId by remember { mutableStateOf<Long?>(null) }
+    val dayEvents = state.eventsForSelectedDay
+    val editingEvent = dayEvents.firstOrNull { it.id == editingEventId }
+
+    fun isCustom(event: Event) = state.customEvents.any { it.id == event.id }
+
+    if (editingEvent != null) {
+        EditEventDialog(
+            event = editingEvent,
+            onDismiss = { editingEventId = null },
+            onSave = { edit ->
+                onUpdateEvent(editingEvent.id, edit)
+                editingEventId = null
+            },
+            onRemove = {
+                if (isCustom(editingEvent)) onRemoveCustomEvent(editingEvent.id)
+                else onRemoveGeneratedEvent(editingEvent.id)
+                editingEventId = null
+            },
+        )
+    }
 
     if (showAddEventDialog) {
         AddEventDialog(
@@ -115,29 +145,28 @@ private fun PlannerStep2Content(
 
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
 
-            LazyColumn(
-                Modifier
+            Text(
+                "Tap an event to edit it · long-press and drag to rearrange",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            )
+
+            ReorderableEventList(
+                events = dayEvents,
+                isCustom = ::isCustom,
+                canMove = { index -> canMoveEvent(dayEvents, index) },
+                onMove = onMoveEvent,
+                onDrop = onFinishMove,
+                onEdit = { editingEventId = it.id },
+                onRemove = { event ->
+                    if (isCustom(event)) onRemoveCustomEvent(event.id)
+                    else onRemoveGeneratedEvent(event.id)
+                },
+                modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item(key = "top_spacer") { Spacer(Modifier.height(4.dp)) }
-
-                items(
-                    state.eventsForSelectedDay,
-                    key = { "${it.id}-${it.orderIndex}-${it.plannedTime}" },
-                ) { event ->
-                    val isCustom = state.customEvents.any { it.id == event.id }
-                    EventRow(
-                        event = event,
-                        isCustom = isCustom,
-                        onRemove = {
-                            if (isCustom) onRemoveCustomEvent(event.id)
-                            else onRemoveGeneratedEvent(event.id)
-                        },
-                    )
-                }
-
                 item(key = "bottom_spacer") { Spacer(Modifier.height(4.dp)) }
 
                 item(key = "day_summary") {
@@ -200,6 +229,9 @@ private fun PlannerStep2Preview() {
             onAddCustomEvent = { _, _, _, _ -> },
             onRemoveCustomEvent = {},
             onRemoveGeneratedEvent = {},
+            onUpdateEvent = { _, _ -> },
+            onMoveEvent = { _, _ -> },
+            onFinishMove = {},
         )
     }
 }
