@@ -4,6 +4,16 @@ data class ElevationPoint(val dist: Double, val elevation: Double)
 
 data class LatLng(val latitude: Double, val longitude: Double)
 
+data class GeoFix(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float?,
+    val speedMetersPerSecond: Float?,
+    val bearingDegrees: Float?,
+    val altitudeMeters: Double?,
+    val recordedAtMillis: Long,
+)
+
 data class RouteCandidate(
     val id: Int,
     val waypoints: List<LatLng>,

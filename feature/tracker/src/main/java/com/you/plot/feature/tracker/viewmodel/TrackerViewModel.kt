@@ -1,26 +1,29 @@
 package com.you.plot.feature.tracker.viewmodel
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.you.plot.core.common.entity.ActivityStatus
+import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.domain.entity.ActivityActivity
-import com.you.plot.core.domain.repos.LocationRepo
-import com.you.plot.core.domain.usecase.tracker.CompleteActivityUseCase
+import com.you.plot.core.domain.entity.WaypointProgress
+import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
-import com.you.plot.core.domain.usecase.tracker.PauseActivityUseCase
-import com.you.plot.core.domain.usecase.tracker.ResumeActivityUseCase
+import com.you.plot.core.domain.usecase.tracker.ObserveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.StartActivityUseCase
-import com.you.plot.core.domain.usecase.tracker.UpdateActivityLocationUseCase
-import com.you.plot.core.domain.usecase.tracker.distanceTo
-import com.you.plot.feature.tracker.service.AutoPauseDetector
 import com.you.plot.feature.tracker.service.StopVerifier
+import com.you.plot.feature.tracker.service.TrackingService
 import com.you.plot.feature.tracker.utils.TrackerUiState
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,23 +31,18 @@ import javax.inject.Inject
 @HiltViewModel
 class TrackerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
+    @ApplicationContext private val context: Context,
     private val startActivityUseCase: StartActivityUseCase,
-    private val updateLocationUseCase: UpdateActivityLocationUseCase,
-    private val pauseActivityUseCase: PauseActivityUseCase,
-    private val resumeActivityUseCase: ResumeActivityUseCase,
-    private val completeActivityUseCase: CompleteActivityUseCase,
     private val getActiveActivityUseCase: GetActiveActivityUseCase,
-    private val locationRepository: LocationRepo,
+    private val observeActivityUseCase: ObserveActivityUseCase,
+    private val activityRepo: ActivityRepo,
 ) : ViewModel() {
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
-
     private val _state = MutableStateFlow(TrackerUiState())
     val state: StateFlow<TrackerUiState> = _state.asStateFlow()
 
-    private var locationJob: Job? = null
-    private var elapsedSeconds = 0L
     private var activityId = 0L
-    private val autoPauseDetector = AutoPauseDetector()
+    private var activityJob: Job? = null
     private val stopVerifier = StopVerifier()
 
     init {
@@ -56,19 +54,57 @@ class TrackerViewModel @Inject constructor(
             val existing = getActiveActivityUseCase()
             if (existing != null && existing.planId == planId) {
                 activityId = existing.id
-                _state.update { it.copy(activity = existing, isLoading = false) }
-                if (existing.status == ActivityStatus.IN_PROGRESS) startLocationTracking()
+                observeActivity(existing.id)
+                startServiceWhenReady(existing)
             } else {
                 _state.update { it.copy(isLoading = false) }
             }
         }
     }
 
-    fun onLocationPermissionResult(granted: Boolean) =
-        _state.update { it.copy(locationPermissionGranted = granted) }
+    private fun observeActivity(id: Long) {
+        activityJob?.cancel()
+        activityJob = viewModelScope.launch {
+            observeActivityUseCase(id).collect { activity ->
+                val previousLocation = _state.value.activity?.currentLocation
+                val visibleActivity = activity?.takeUnless { it.status == ActivityStatus.COMPLETED }
+                _state.update { it.copy(activity = visibleActivity, isLoading = false) }
+                checkWaypointStopReminder(visibleActivity)
 
-    fun onLocationServicesResult(enabled: Boolean) =
+                val location = visibleActivity?.currentLocation
+                if (location != null && location != previousLocation) {
+                    processStopVerification(location)
+                }
+            }
+        }
+    }
+
+    private fun startServiceWhenReady(activity: ActivityActivity) {
+        if (activity.status != ActivityStatus.IN_PROGRESS || !_state.value.allPermissionsGranted) return
+        val intent = Intent(context, TrackingService::class.java).apply {
+            action = TrackingService.ACTION_START
+            putExtra(TrackingService.EXTRA_SESSION_ID, activity.id)
+        }
+        runCatching { ContextCompat.startForegroundService(context, intent) }
+            .onFailure { error ->
+                _state.update { it.copy(error = error.message) }
+            }
+    }
+
+    private fun sendServiceAction(action: String) {
+        val intent = Intent(context, TrackingService::class.java).apply { this.action = action }
+        context.startService(intent)
+    }
+
+    fun onLocationPermissionResult(granted: Boolean) {
+        _state.update { it.copy(locationPermissionGranted = granted) }
+        _state.value.activity?.let(::startServiceWhenReady)
+    }
+
+    fun onLocationServicesResult(enabled: Boolean) {
         _state.update { it.copy(locationServicesEnabled = enabled) }
+        _state.value.activity?.let(::startServiceWhenReady)
+    }
 
     fun showPermissionRationale() =
         _state.update { it.copy(showPermissionRationale = true) }
@@ -77,77 +113,60 @@ class TrackerViewModel @Inject constructor(
         _state.update { it.copy(showPermissionRationale = false) }
 
     fun startActivity() {
-        val s = _state.value
-        if (!s.allPermissionsGranted) {
+        if (!_state.value.allPermissionsGranted) {
             _state.update { it.copy(showPermissionRationale = true) }
             return
         }
+
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             runCatching { startActivityUseCase(planId) }
                 .onSuccess { id ->
                     activityId = id
-                    val activity = getActiveActivityUseCase()
-                    _state.update { it.copy(activity = activity, isLoading = false) }
-                    startLocationTracking()
+                    observeActivity(id)
+                    activityRepo.getActivityById(id)?.let(::startServiceWhenReady)
                 }
-                .onFailure { e ->
-                    _state.update { it.copy(isLoading = false, error = e.message) }
+                .onFailure { error ->
+                    _state.update { it.copy(isLoading = false, error = error.message) }
                 }
         }
     }
 
-    private fun startLocationTracking() {
-        locationJob?.cancel()
-        locationJob = viewModelScope.launch {
-            locationRepository.getLocationUpdates(intervalMs = LOCATION_TICK_MS).collect { location ->
-                elapsedSeconds += LOCATION_TICK_SECONDS
-
-                val prev = _state.value.activity?.currentLocation
-                val deltaDist = prev?.distanceTo(location) ?: 0.0
-                val speedKmh = (deltaDist / (LOCATION_TICK_SECONDS / 3600.0)).coerceAtMost(SPEED_CAP_KMH)
-
-                updateLocationUseCase(
-                    activityId = activityId,
-                    newLocation = location,
-                    speedKmh = speedKmh,
-                    elapsedSeconds = elapsedSeconds,
-                )
-
-                val updated = getActiveActivityUseCase()
-                _state.update { it.copy(activity = updated) }
-
-                checkWaypointStopReminder(updated)
-                val advance = stopVerifier.advance(location)
-                when (advance.outcome) {
-                    StopVerifier.Outcome.SKIPPED -> markWaypointSkipped(advance.waypoint)
-                    StopVerifier.Outcome.CONFIRMED -> _state.update { it.copy(pendingStopWaypoint = null) }
-                    StopVerifier.Outcome.ONGOING -> Unit
-                }
-                if (autoPauseDetector.shouldPause(speedKmh)) pauseActivity()
-            }
+    private fun processStopVerification(location: LatLng) {
+        val advance = stopVerifier.advance(location)
+        when (advance.outcome) {
+            StopVerifier.Outcome.SKIPPED -> markWaypointSkipped(advance.waypoint)
+            StopVerifier.Outcome.CONFIRMED -> _state.update { it.copy(pendingStopWaypoint = null) }
+            StopVerifier.Outcome.ONGOING -> Unit
         }
     }
 
-    private fun markWaypointSkipped(waypoint: com.you.plot.core.domain.entity.WaypointProgress?) {
+    private fun markWaypointSkipped(waypoint: WaypointProgress?) {
         val target = waypoint ?: return
-        val current = _state.value.activity ?: return
-        val updated = current.copy(
-            waypointProgress = current.waypointProgress.map { wp ->
-                if (wp.waypoint.id == target.waypoint.id) wp.copy(wasSkipped = true) else wp
-            },
-        )
-        _state.update { it.copy(activity = updated, pendingStopWaypoint = null) }
+        viewModelScope.launch {
+            val current = activityRepo.getActivityById(activityId) ?: return@launch
+            val updated = current.copy(
+                waypointProgress = current.waypointProgress.map { progress ->
+                    if (progress.waypoint.id == target.waypoint.id) {
+                        progress.copy(wasSkipped = true)
+                    } else {
+                        progress
+                    }
+                },
+            )
+            activityRepo.updateActivity(updated)
+            _state.update { it.copy(pendingStopWaypoint = null) }
+        }
     }
 
     private fun checkWaypointStopReminder(activity: ActivityActivity?) {
-        if (_state.value.showFullScreenStopReminder) return  // already showing
-        val pending = _state.value.pendingStopWaypoint
-        val arrived = activity?.waypointProgress?.firstOrNull { wp ->
-            wp.isReached &&
-                !wp.wasSkipped &&
-                wp.waypoint.isStopPlanned &&
-                wp != pending
+        if (_state.value.showFullScreenStopReminder) return
+        val pendingId = _state.value.pendingStopWaypoint?.waypoint?.id
+        val arrived = activity?.waypointProgress?.firstOrNull { progress ->
+            progress.isReached &&
+                !progress.wasSkipped &&
+                progress.waypoint.isStopPlanned &&
+                progress.waypoint.id != pendingId
         }
         if (arrived != null) {
             _state.update {
@@ -160,8 +179,8 @@ class TrackerViewModel @Inject constructor(
     }
 
     fun onStopAcknowledged() {
-        val wp = _state.value.pendingStopWaypoint ?: return
-        stopVerifier.begin(wp, _state.value.activity?.currentLocation)
+        val waypoint = _state.value.pendingStopWaypoint ?: return
+        stopVerifier.begin(waypoint, _state.value.activity?.currentLocation)
         _state.update { it.copy(showFullScreenStopReminder = false) }
     }
 
@@ -175,41 +194,16 @@ class TrackerViewModel @Inject constructor(
         stopVerifier.cancel()
     }
 
-    fun pauseActivity() {
-        locationJob?.cancel()
-        autoPauseDetector.reset()
-        viewModelScope.launch {
-            pauseActivityUseCase(activityId)
-            _state.update { it.copy(activity = getActiveActivityUseCase()) }
-        }
-    }
+    fun pauseActivity() = sendServiceAction(TrackingService.ACTION_PAUSE)
 
-    fun resumeActivity() {
-        viewModelScope.launch {
-            resumeActivityUseCase(activityId)
-            _state.update { it.copy(activity = getActiveActivityUseCase()) }
-            startLocationTracking()
-        }
-    }
+    fun resumeActivity() = sendServiceAction(TrackingService.ACTION_RESUME)
 
-    fun completeActivity() {
-        locationJob?.cancel()
-        viewModelScope.launch {
-            completeActivityUseCase(activityId)
-            _state.update { it.copy(activity = getActiveActivityUseCase()) }
-        }
-    }
+    fun completeActivity() = sendServiceAction(TrackingService.ACTION_STOP)
 
     fun clearError() = _state.update { it.copy(error = null) }
 
     override fun onCleared() {
         super.onCleared()
-        locationJob?.cancel()
-    }
-
-    companion object {
-        private const val LOCATION_TICK_MS = 5_000L
-        private const val LOCATION_TICK_SECONDS = 5L
-        private const val SPEED_CAP_KMH = 200.0
+        activityJob?.cancel()
     }
 }

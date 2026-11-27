@@ -1,0 +1,12 @@
+<resources>
+    <string name="tracking_notification_channel">Activity tracking</string>
+    <string name="tracking_notification_title">YouPlot — Tracking</string>
+    <string name="tracking_notification_active">Activity in progress</string>
+    <string name="tracking_notification_paused">Paused</string>
+    <string name="tracking_notification_location_permission">Location permission is needed to continue tracking.</string>
+    <string name="tracking_notification_stats">%1$.2f km · %2$.1f km/h · %3$s</string>
+    <string name="tracking_notification_eta">ETA %1$s</string>
+    <string name="tracking_notification_pause">Pause</string>
+    <string name="tracking_notification_resume">Resume</string>
+    <string name="tracking_notification_stop">Stop</string>
+</resources>

@@ -1,6 +1,7 @@
 package com.you.plot.core.domain.usecase.tracker
 
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.WaypointProgress
@@ -57,12 +58,18 @@ class UpdateActivityLocationUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         activityId: Long,
-        newLocation: LatLng,
-        speedKmh: Double,
-        elapsedSeconds: Long,
+        fix: GeoFix,
     ) {
         val activity = activityRepo.getActivityById(activityId) ?: return
-        val updated = activity.recalculate(newLocation, speedKmh, elapsedSeconds)
+        if (activity.status != ActivityStatus.IN_PROGRESS) return
+        val elapsedSeconds = activity.elapsedSecondsAt(fix.recordedAtMillis)
+        val speedKmh = fix.speedMetersPerSecond?.times(3.6)
+            ?: activity.currentSpeed
+        val updated = activity.recalculate(
+            LatLng(fix.latitude, fix.longitude),
+            speedKmh.coerceIn(0.0, MAX_SPEED_KMH),
+            elapsedSeconds.coerceAtLeast(activity.elapsedTime),
+        )
         activityRepo.updateActivity(updated)
     }
 }
@@ -70,26 +77,59 @@ class UpdateActivityLocationUseCase @Inject constructor(
 class PauseActivityUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
     suspend operator fun invoke(activityId: Long) {
         val activity = activityRepo.getActivityById(activityId) ?: return
-        activityRepo.updateActivity(activity.copy(status = ActivityStatus.PAUSED))
+        if (activity.status != ActivityStatus.IN_PROGRESS) return
+        val now = System.currentTimeMillis()
+        activityRepo.updateActivity(
+            activity.copy(
+                status = ActivityStatus.PAUSED,
+                elapsedTime = activity.elapsedSecondsAt(now),
+                pausedAt = now,
+            ),
+        )
     }
 }
 
 class ResumeActivityUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
     suspend operator fun invoke(activityId: Long) {
         val activity = activityRepo.getActivityById(activityId) ?: return
-        activityRepo.updateActivity(activity.copy(status = ActivityStatus.IN_PROGRESS))
+        if (activity.status != ActivityStatus.PAUSED) return
+        val now = System.currentTimeMillis()
+        val pausedAt = activity.pausedAt ?: now
+        activityRepo.updateActivity(
+            activity.copy(
+                status = ActivityStatus.IN_PROGRESS,
+                pausedDurationMs = activity.pausedDurationMs + (now - pausedAt).coerceAtLeast(0L),
+                pausedAt = null,
+            ),
+        )
     }
 }
 
 class CompleteActivityUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
     suspend operator fun invoke(activityId: Long) {
         val activity = activityRepo.getActivityById(activityId) ?: return
-        activityRepo.updateActivity(activity.copy(status = ActivityStatus.COMPLETED))
+        val elapsed = if (activity.status == ActivityStatus.IN_PROGRESS) {
+            activity.elapsedSecondsAt(System.currentTimeMillis())
+        } else {
+            activity.elapsedTime
+        }
+        activityRepo.updateActivity(
+            activity.copy(
+                status = ActivityStatus.COMPLETED,
+                elapsedTime = elapsed,
+                pausedAt = null,
+            ),
+        )
     }
 }
 
 class GetActiveActivityUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
     suspend operator fun invoke(): ActivityActivity? = activityRepo.getActiveActivity()
+}
+
+class ObserveActivityUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
+    operator fun invoke(activityId: Long): Flow<ActivityActivity?> =
+        activityRepo.observeActivityById(activityId)
 }
 
 class GetActivitysByPlanUseCase @Inject constructor(private val activityRepo: ActivityRepo) {
@@ -143,6 +183,12 @@ fun ActivityActivity.recalculate(
     )
 }
 
+fun ActivityActivity.elapsedSecondsAt(timestampMs: Long): Long {
+    val activityStart = startedAt ?: return elapsedTime
+    val effectiveEnd = if (status == ActivityStatus.PAUSED) pausedAt ?: timestampMs else timestampMs
+    return ((effectiveEnd - activityStart - pausedDurationMs) / 1000L).coerceAtLeast(0L)
+}
+
 /** Haversine distance between two LatLng points in km */
 fun LatLng.distanceTo(other: LatLng): Double {
     val r = 6371.0
@@ -153,3 +199,5 @@ fun LatLng.distanceTo(other: LatLng): Double {
         sin(dLng / 2).pow(2)
     return r * 2 * atan2(sqrt(a), sqrt(1 - a))
 }
+
+private const val MAX_SPEED_KMH = 200.0

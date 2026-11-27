@@ -1,11 +1,13 @@
 package com.you.plot.core.domain.repos
 
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.domain.entity.StartPoint
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 interface RouteRepo {
     fun getAllRoutes(): Flow<List<Route>>
@@ -39,6 +41,7 @@ interface PlanRepo {
 
 interface ActivityRepo {
     fun getActivitysByPlanId(planId: Long): Flow<List<ActivityActivity>>
+    fun observeActivityById(id: Long): Flow<ActivityActivity?>
     suspend fun getActivityById(id: Long): ActivityActivity?
     suspend fun getActiveActivity(): ActivityActivity?
     suspend fun saveActivity(activity: ActivityActivity): Long
@@ -47,7 +50,9 @@ interface ActivityRepo {
 }
 
 interface LocationRepo {
-    fun getLocationUpdates(intervalMs: Long): Flow<LatLng>
+    fun getGeoFixUpdates(intervalMs: Long): Flow<GeoFix>
+    fun getLocationUpdates(intervalMs: Long): Flow<LatLng> =
+        getGeoFixUpdates(intervalMs).map { LatLng(it.latitude, it.longitude) }
     suspend fun getLastKnownLocation(): LatLng?
 }
 

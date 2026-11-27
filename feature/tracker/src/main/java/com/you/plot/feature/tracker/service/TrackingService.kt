@@ -1,14 +1,12 @@
 package com.you.plot.feature.tracker.service
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
-import com.you.plot.core.common.utils.NotifConstants
+import com.you.plot.core.common.entity.ActivityStatus
+import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.utils.NotifConstants
 import com.you.plot.core.domain.repos.LocationRepo
 import com.you.plot.core.domain.usecase.tracker.CompleteActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
@@ -16,14 +14,17 @@ import com.you.plot.core.domain.usecase.tracker.PauseActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.ResumeActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.UpdateActivityLocationUseCase
 import com.you.plot.core.domain.usecase.tracker.distanceTo
+import com.you.plot.feature.tracker.R
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -39,87 +40,139 @@ class TrackingService : Service() {
     @Inject lateinit var completeActivityUseCase: CompleteActivityUseCase
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val autoPauseDetector = AutoPauseDetector()
+    private val notifications by lazy { TrackingNotificationFactory(this) }
     private var trackingJob: Job? = null
-    private var elapsedSeconds = 0L
-    private var prevLocation: LatLng? = null
+    private var currentActivityId: Long? = null
+    private var previousFix: GeoFix? = null
 
     companion object {
-        const val ACTION_START  = "ACTION_START"
-        const val ACTION_STOP   = "ACTION_STOP"
-        const val ACTION_PAUSE  = "ACTION_PAUSE"
+        const val ACTION_START = "ACTION_START"
+        const val ACTION_STOP = "ACTION_STOP"
+        const val ACTION_PAUSE = "ACTION_PAUSE"
         const val ACTION_RESUME = "ACTION_RESUME"
         const val EXTRA_SESSION_ID = "activity_id"
-
-        // Notification action request codes
-        private const val RC_PAUSE  = 10
-        private const val RC_RESUME = 11
-        private const val RC_STOP   = 12
+        private const val LOCATION_INTERVAL_MS = 5_000L
+        private const val MAX_ACCURACY_METERS = 50f
+        private const val MAX_SPEED_KMH = 200.0
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        notifications.createChannel()
+        startForeground(
+            NotifConstants.NOTIF_TRACKING_ID,
+            notifications.build(getString(R.string.tracking_notification_active)),
+        )
+
         when (intent?.action) {
-            ACTION_START  -> {
+            ACTION_START -> {
                 val activityId = intent.getLongExtra(EXTRA_SESSION_ID, -1L)
-                if (activityId != -1L) startTracking(activityId)
+                if (activityId > 0L) startTracking(activityId) else restoreActivity()
             }
-            ACTION_PAUSE  -> handlePause()
+            ACTION_PAUSE -> handlePause()
             ACTION_RESUME -> handleResume()
-            ACTION_STOP   -> stopTracking()
+            ACTION_STOP -> stopTracking()
+            null -> restoreActivity()
+            else -> stopService()
         }
         return START_STICKY
     }
 
-    // ── Tracking loop ─────────────────────────────────────────────────────────
-
-    private fun startTracking(activityId: Long) {
-        createNotificationChannel()
-        startForeground(NotifConstants.NOTIF_TRACKING_ID, buildNotification(activityId))
-
-        trackingJob = serviceScope.launch {
-            locationRepository.getLocationUpdates(intervalMs = 5_000L).collect { location ->
-                elapsedSeconds += 5
-
-                // Derive speed from distance delta over the 5-second tick
-                val deltaDist = prevLocation?.distanceTo(location) ?: 0.0
-                val speedKmh  = (deltaDist / (5.0 / 3600.0)).coerceAtMost(200.0)
-                prevLocation  = location
-
-                updateLocationUseCase(
-                    activityId      = activityId,
-                    newLocation    = location,
-                    speedKmh       = speedKmh,
-                    elapsedSeconds = elapsedSeconds,
-                )
-
-                // Refresh notification with live stats
-                val activity = getActiveActivityUseCase()
-                if (activity != null) {
-                    val distStr  = "%.2f km".format(activity.distCovered)
-                    val speedStr = "%.1f km/h".format(activity.currentSpeed)
-                    val etaStr   = activity.estimatedCompletion
-                        ?.let { "ETA ${timeFmt.format(Date(it))}" }
-                        ?: ""
-                    updateNotification(activityId, "$distStr · $speedStr · $etaStr")
-                }
+    private fun restoreActivity() {
+        serviceScope.launch {
+            val activity = getActiveActivityUseCase()
+            when {
+                activity == null -> stopService()
+                activity.status == ActivityStatus.IN_PROGRESS -> startTracking(activity.id)
+                else -> notifications.show(getString(R.string.tracking_notification_paused))
             }
         }
     }
 
-    // ── Pause / resume from notification ─────────────────────────────────────
+    private fun startTracking(activityId: Long) {
+        trackingJob?.cancel()
+        currentActivityId = activityId
+        previousFix = null
+        trackingJob = serviceScope.launch {
+            val activity = getActiveActivityUseCase()
+            if (activity?.id != activityId) {
+                stopService()
+                return@launch
+            }
+            if (activity.status != ActivityStatus.IN_PROGRESS) {
+                notifications.show(getString(R.string.tracking_notification_paused))
+                return@launch
+            }
+
+            try {
+                locationRepository.getGeoFixUpdates(LOCATION_INTERVAL_MS).collect { fix ->
+                    if (!isUsableFix(fix)) return@collect
+                    previousFix = fix
+                    updateLocationUseCase(activityId, fix)
+
+                    val updated = getActiveActivityUseCase()
+                    if (updated == null || updated.id != activityId) {
+                        stopService()
+                        return@collect
+                    }
+                    if (updated.status == ActivityStatus.PAUSED) {
+                        trackingJob?.cancel()
+                        notifications.show(getString(R.string.tracking_notification_paused))
+                        return@collect
+                    }
+                    if (updated.status != ActivityStatus.IN_PROGRESS) {
+                        stopService()
+                        return@collect
+                    }
+
+                    notifications.show(notificationStats(updated.currentSpeed, updated.distCovered, updated.estimatedCompletion))
+                    val fixSpeed = fix.speedMetersPerSecond?.times(3.6)?.toDouble()
+                    if (fixSpeed != null && autoPauseDetector.shouldPause(fixSpeed)) handlePause()
+                    else if (fixSpeed == null) autoPauseDetector.reset()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                notifications.show(getString(R.string.tracking_notification_location_permission))
+            }
+        }
+    }
+
+    private fun isUsableFix(fix: GeoFix): Boolean {
+        if (fix.accuracyMeters?.let { it > MAX_ACCURACY_METERS } == true) return false
+        if (fix.speedMetersPerSecond?.times(3.6)?.let { it > MAX_SPEED_KMH } == true) return false
+        val previous = previousFix ?: return true
+        val elapsedMs = fix.recordedAtMillis - previous.recordedAtMillis
+        val distanceKm = LatLng(previous.latitude, previous.longitude)
+            .distanceTo(LatLng(fix.latitude, fix.longitude))
+        if (elapsedMs <= 0L) return distanceKm <= 0.05
+        val speedKmh = distanceKm / (elapsedMs / 3_600_000.0)
+        return speedKmh <= MAX_SPEED_KMH
+    }
 
     private fun handlePause() {
         trackingJob?.cancel()
+        autoPauseDetector.reset()
         serviceScope.launch {
-            getActiveActivityUseCase()?.let { pauseActivityUseCase(it.id) }
-            updateNotification(-1L, "Paused")
+            val activityId = currentActivityId ?: getActiveActivityUseCase()?.id
+            if (activityId == null) {
+                stopService()
+                return@launch
+            }
+            pauseActivityUseCase(activityId)
+            notifications.show(getString(R.string.tracking_notification_paused))
         }
     }
 
     private fun handleResume() {
         serviceScope.launch {
-            val activity = getActiveActivityUseCase() ?: return@launch
+            val activity = getActiveActivityUseCase()
+            if (activity == null) {
+                stopService()
+                return@launch
+            }
             resumeActivityUseCase(activity.id)
-            startTracking(activity.id)           // re-starts the collection loop
+            startTracking(activity.id)
         }
     }
 
@@ -127,74 +180,27 @@ class TrackingService : Service() {
         trackingJob?.cancel()
         serviceScope.launch {
             getActiveActivityUseCase()?.let { completeActivityUseCase(it.id) }
+            stopService()
         }
+    }
+
+    private fun stopService() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    // ── Notification (spec §3.6 – quick-access controls + live stats) ─────────
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            NotifConstants.CHANNEL_TRACKING_ID,
-            NotifConstants.CHANNEL_TRACKING_NAME,
-            NotificationManager.IMPORTANCE_LOW,
-        )
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(channel)
-    }
-
-    private fun buildNotification(activityId: Long, contentText: String = "Activity in progress ...") =
-        baseNotificationBuilder(contentText, activityId).build()
-
-    private fun updateNotification(activityId: Long, contentText: String) {
-        val notification = baseNotificationBuilder(contentText, activityId).build()
-        getSystemService(NotificationManager::class.java)
-            .notify(NotifConstants.NOTIF_TRACKING_ID, notification)
-    }
-
-    private fun baseNotificationBuilder(contentText: String, activityId: Long) =
-        NotificationCompat.Builder(this, NotifConstants.CHANNEL_TRACKING_ID)
-            .setContentTitle("YouPlot — Tracking")
-            .setContentText(contentText)
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setOngoing(true)
-            .setSilent(true)
-            // Pause action
-            .addAction(
-                android.R.drawable.ic_media_pause,
-                "Pause",
-                buildServicePendingIntent(ACTION_PAUSE, RC_PAUSE),
-            )
-            // Resume action
-            .addAction(
-                android.R.drawable.ic_media_play,
-                "Resume",
-                buildServicePendingIntent(ACTION_RESUME, RC_RESUME),
-            )
-            // Stop action
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                "Stop",
-                buildServicePendingIntent(ACTION_STOP, RC_STOP),
-            )
-
-    private fun buildServicePendingIntent(action: String, requestCode: Int): PendingIntent {
-        val intent = Intent(this, TrackingService::class.java).apply { this.action = action }
-        return PendingIntent.getService(
-            this,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun notificationStats(speedKmh: Double, distanceKm: Double, etaMs: Long?): String {
+        val eta = etaMs?.let {
+            val formatted = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it))
+            getString(R.string.tracking_notification_eta, formatted)
+        }.orEmpty()
+        return getString(R.string.tracking_notification_stats, distanceKm, speedKmh, eta)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        super.onDestroy()
         serviceScope.cancel()
+        super.onDestroy()
     }
-
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 }

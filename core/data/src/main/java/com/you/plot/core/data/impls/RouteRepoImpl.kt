@@ -120,6 +120,9 @@ class ActivityRepoImpl @Inject constructor(
     override fun getActivitysByPlanId(planId: Long): Flow<List<ActivityActivity>> =
         activityDao.getActivitysByPlanId(planId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeActivityById(id: Long): Flow<ActivityActivity?> =
+        activityDao.observeActivityById(id).map { it?.toDomain() }
+
     override suspend fun getActivityById(id: Long): ActivityActivity? =
         activityDao.getActivityById(id)?.toDomain()
 

@@ -2,6 +2,8 @@ package com.you.plot.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.you.plot.core.database.daos.PlanDao
 import com.you.plot.core.database.daos.EventDao
 import com.you.plot.core.database.daos.ListingDao
@@ -29,7 +31,7 @@ import com.you.plot.core.database.model.WaypointEntity
         StartPointEntity::class,
         WaypointEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,5 +45,22 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "youplot.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                val migrationTime = System.currentTimeMillis()
+                database.execSQL(
+                    "ALTER TABLE activitys ADD COLUMN pausedDurationMs INTEGER NOT NULL DEFAULT 0",
+                )
+                database.execSQL("ALTER TABLE activitys ADD COLUMN pausedAt INTEGER")
+                database.execSQL(
+                    """UPDATE activitys
+                        SET pausedDurationMs = MAX(0, ? - startedAt - elapsedTime * 1000),
+                            pausedAt = CASE WHEN status = 'PAUSED' THEN ? ELSE NULL END
+                        WHERE startedAt IS NOT NULL""",
+                    arrayOf(migrationTime, migrationTime),
+                )
+            }
+        }
     }
 }

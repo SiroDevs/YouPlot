@@ -2,6 +2,7 @@ package com.you.plot.core.data.impls
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Location
 import android.os.Looper
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -10,6 +11,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.domain.repos.LocationRepo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -26,7 +28,7 @@ class LocationRepoImpl @Inject constructor(
         LocationServices.getFusedLocationProviderClient(context)
 
     @SuppressLint("MissingPermission")
-    override fun getLocationUpdates(intervalMs: Long): Flow<LatLng> = callbackFlow {
+    override fun getGeoFixUpdates(intervalMs: Long): Flow<GeoFix> = callbackFlow {
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
             .setWaitForAccurateLocation(false)
             .setMinUpdateIntervalMillis(intervalMs / 2)
@@ -35,7 +37,7 @@ class LocationRepoImpl @Inject constructor(
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.lastLocation?.let { location ->
-                    trySend(LatLng(location.latitude, location.longitude))
+                    trySend(location.toGeoFix())
                 }
             }
         }
@@ -50,4 +52,14 @@ class LocationRepoImpl @Inject constructor(
         val location = fusedClient.lastLocation.await() ?: return null
         return LatLng(location.latitude, location.longitude)
     }
+
+    private fun Location.toGeoFix() = GeoFix(
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = if (hasAccuracy()) accuracy else null,
+        speedMetersPerSecond = if (hasSpeed()) speed else null,
+        bearingDegrees = if (hasBearing()) bearing else null,
+        altitudeMeters = if (hasAltitude()) altitude else null,
+        recordedAtMillis = time,
+    )
 }

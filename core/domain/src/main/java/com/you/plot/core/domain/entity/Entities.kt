@@ -97,6 +97,8 @@ data class ActivityActivity(
     val status: ActivityStatus = ActivityStatus.NOT_STARTED,
     val startedAt: Long? = null,
     val elapsedTime: Long = 0L,
+    val pausedDurationMs: Long = 0L,
+    val pausedAt: Long? = null,
     val currentLocation: LatLng? = null,
     val currentSpeed: Double = 0.0,
     val distCovered: Double = 0.0,

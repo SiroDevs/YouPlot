@@ -16,6 +16,9 @@ interface ActivityDao {
     @Query("SELECT * FROM activitys WHERE id = :id")
     suspend fun getActivityById(id: Long): ActivityEntity?
 
+    @Query("SELECT * FROM activitys WHERE id = :id")
+    fun observeActivityById(id: Long): Flow<ActivityEntity?>
+
     @Query("SELECT * FROM activitys WHERE status = 'IN_PROGRESS' OR status = 'PAUSED' LIMIT 1")
     suspend fun getActiveActivity(): ActivityEntity?
 

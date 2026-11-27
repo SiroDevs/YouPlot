@@ -41,6 +41,7 @@ fun EventEntity.toDomain() = Event(
 fun ActivityActivity.toEntity() = ActivityEntity(
     id = id, planId = planId, routeId = routeId, status = status.name,
     startedAt = startedAt, elapsedTime = elapsedTime,
+    pausedDurationMs = pausedDurationMs, pausedAt = pausedAt,
     currentLat = currentLocation?.latitude, currentLng = currentLocation?.longitude,
     currentSpeed = currentSpeed, distCovered = distCovered,
     waypointProgress = waypointProgress.toJson(),
@@ -51,6 +52,7 @@ fun ActivityEntity.toDomain() = ActivityActivity(
     id = id, planId = planId, routeId = routeId,
     status = ActivityStatus.valueOf(status),
     startedAt = startedAt, elapsedTime = elapsedTime,
+    pausedDurationMs = pausedDurationMs, pausedAt = pausedAt,
     currentLocation = if (currentLat != null && currentLng != null) LatLng(
         currentLat,
         currentLng

@@ -1,5 +1,6 @@
 package com.you.plot.core.database.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,6 +25,8 @@ data class ActivityEntity(
     val status: String,
     val startedAt: Long?,
     val elapsedTime: Long,
+    @ColumnInfo(defaultValue = "0") val pausedDurationMs: Long = 0L,
+    val pausedAt: Long? = null,
     val currentLat: Double?,
     val currentLng: Double?,
     val currentSpeed: Double,
