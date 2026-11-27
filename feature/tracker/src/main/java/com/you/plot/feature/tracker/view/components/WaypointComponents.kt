@@ -54,7 +54,7 @@ fun WaypointBottomSheet(waypoints: List<WaypointProgress>) {
                     )
                 }
             } else {
-                items(upcoming, key = { it.waypoint.id }) { progress ->
+                items(upcoming, key = { it.waypoint.orderIndex }) { progress ->
                     WaypointProgressRow(progress)
                 }
             }
