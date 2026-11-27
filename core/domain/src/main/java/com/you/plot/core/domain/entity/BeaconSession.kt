@@ -15,6 +15,7 @@ data class BeaconCreateRequest(
     val showSpeed: Boolean = true,
     val delaySeconds: Int = 0,
     val route: Route? = null,
+    val waypointEtas: Map<Long, Long> = emptyMap(),
 )
 
 // Holds credentials returned once by beacon creation.

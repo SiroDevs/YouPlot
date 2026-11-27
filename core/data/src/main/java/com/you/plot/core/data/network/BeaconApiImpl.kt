@@ -42,7 +42,7 @@ class BeaconApiImpl @Inject constructor(
             .put("chat_mode", request.chatMode)
             .put("show_speed", request.showSpeed)
             .put("delay_seconds", request.delaySeconds)
-            .put("route", request.route?.toBeaconJson() ?: JSONObject.NULL)
+            .put("route", request.route?.toBeaconJson(request.waypointEtas) ?: JSONObject.NULL)
         val response = postFunction("beacon-create", null, body)
         return BeaconCredentials(
             remoteId = response.requiredString("beacon_id"),
@@ -130,7 +130,7 @@ private fun BeaconUploadPoint.toJson() = JSONObject()
 class BeaconApiException(val statusCode: Int, val errorCode: String) : Exception(errorCode)
 
 // Builds a bounded route payload compatible with the viewer's route contract.
-private fun Route.toBeaconJson(): JSONObject {
+private fun Route.toBeaconJson(waypointEtas: Map<Long, Long>): JSONObject {
     val line = JSONArray()
     sampledPolyline().forEach { coordinate ->
         line.put(JSONArray().put(coordinate.latitude).put(coordinate.longitude))
@@ -142,7 +142,12 @@ private fun Route.toBeaconJson(): JSONObject {
                 .put("name", waypoint.name.take(MAX_WAYPOINT_NAME_LENGTH))
                 .put("lat", waypoint.position.latitude)
                 .put("lng", waypoint.position.longitude)
-                .put("order", waypoint.orderIndex),
+                .put("order", waypoint.orderIndex)
+                .apply {
+                    waypointEtas[waypoint.id]?.let { eta ->
+                        put("eta", Instant.ofEpochMilli(eta).toString())
+                    }
+                },
         )
     }
     return JSONObject().put("polyline", line).put("waypoints", stops)

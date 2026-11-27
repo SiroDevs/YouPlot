@@ -57,6 +57,9 @@ class TrackerBeaconController @Inject constructor(
                 showSpeed = showSpeed,
                 delaySeconds = delaySeconds,
                 route = route,
+                waypointEtas = activity.waypointProgress.associate { progress ->
+                    progress.waypoint.id to progress.estimatedArrival
+                },
             ),
         )
     }
