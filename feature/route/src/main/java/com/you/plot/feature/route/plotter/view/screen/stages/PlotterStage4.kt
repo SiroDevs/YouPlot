@@ -73,7 +73,7 @@ private fun PlotterStage4Content(
             state.selectedCandidate?.let { c ->
                 item(key = "elevation_profile") {
                     Text(
-                        "Elevation Profile – Route ${c.id + 1}",
+                        stringResource(R.string.route_elevation_profile, c.id + 1),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     )

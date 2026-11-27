@@ -1,3 +1,4 @@
 <resources>
     <string name="route_profile_warning">Suggested routes use the current driving profile. Check that each route suits your activity before following it.</string>
+    <string name="route_elevation_profile">Elevation Profile – Route %1$d</string>
 </resources>
