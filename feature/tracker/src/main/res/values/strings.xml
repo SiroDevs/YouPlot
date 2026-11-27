@@ -81,6 +81,10 @@
     <string name="beacon_chat_empty">No messages yet.</string>
     <string name="beacon_chat_message">Message</string>
     <string name="beacon_chat_send">Send reply</string>
+    <string name="beacon_chat_quick_replies">Quick replies</string>
+    <string name="beacon_chat_reply_ok">I’m OK</string>
+    <string name="beacon_chat_reply_late">Running late</string>
+    <string name="beacon_chat_reply_pickup">Need pickup</string>
     <string name="beacon_chat_mute">Mute viewer</string>
     <string name="beacon_chat_delete">Delete message</string>
     <string name="beacon_chat_viewer">Viewer</string>

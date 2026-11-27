@@ -95,6 +95,7 @@ fun BeaconOwnerChatControls(
                 else if (messages.isEmpty()) Text(stringResource(R.string.beacon_chat_empty))
                 messages.forEach { message -> OwnerChatMessage(message, onModerate) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                BeaconOwnerQuickReplies(enabled = canSend && !isLoading, onSend = onSend)
                 OutlinedTextField(
                     value = body,
                     onValueChange = { body = it.take(MAX_CHAT_LENGTH) },
