@@ -170,6 +170,7 @@ fun TrackerScreen(
                 onCreateBeacon = viewModel::createBeacon,
                 onSetBeaconState = viewModel::setBeaconState,
                 onEndBeacon = viewModel::endBeacon,
+                onResetBeaconLink = viewModel::resetBeaconLink,
                 onShareBeacon = { shareUrl ->
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = SHARE_CONTENT_TYPE

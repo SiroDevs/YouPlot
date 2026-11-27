@@ -41,6 +41,7 @@ fun BeaconSharingControls(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onEnd: () -> Unit,
+    onResetLink: () -> Unit,
     onShare: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -100,6 +101,7 @@ fun BeaconSharingControls(
                         }
                     }
                 }
+                BeaconResetLinkControl(isLoading = isLoading, onReset = onResetLink)
                 TextButton(onClick = onEnd, enabled = !isLoading) {
                     Text(stringResource(R.string.beacon_stop_sharing))
                 }

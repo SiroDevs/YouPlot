@@ -27,6 +27,15 @@ class GetBeaconCredentialsUseCase @Inject constructor(
         beaconLifecycleRepo.getCredentials(activityId)
 }
 
+// Rotates the viewer link while preserving the publish capability token.
+class ResetBeaconLinkUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Returns the new link after the old slug stops resolving.
+    suspend operator fun invoke(activityId: Long): BeaconCredentials =
+        beaconLifecycleRepo.resetLink(activityId)
+}
+
 // Observes non-secret beacon state persisted in Room.
 class ObserveBeaconStateUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,

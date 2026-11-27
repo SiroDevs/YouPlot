@@ -4,6 +4,7 @@ import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconUploadPoint
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.domain.repos.BeaconRemoteApi
@@ -50,6 +51,23 @@ class BeaconApiImpl @Inject constructor(
             shareUrl = response.requiredString("share_url"),
             publishToken = response.requiredString("publish_token"),
             expiresAtMillis = Instant.parse(response.requiredString("expires_at")).toEpochMilli(),
+        )
+    }
+
+    // Replaces the public slug without changing the encrypted owner token.
+    override suspend fun resetLink(token: String): BeaconShareLink {
+        val response = postFunction("beacon-reset-link", token, JSONObject())
+        val slug = response.requiredString("slug")
+        require(SLUG_PATTERN.matches(slug)) { "Beacon slug is invalid." }
+        val shareUrl = response.requiredString("share_url")
+        val uri = URI(shareUrl)
+        require(uri.host != null && (uri.scheme == "https" || uri.scheme == "http" && uri.host == "localhost") &&
+            uri.path == "/b/$slug" && uri.query == null && uri.fragment == null) {
+            "Beacon share link is invalid."
+        }
+        return BeaconShareLink(
+            slug = slug,
+            shareUrl = shareUrl,
         )
     }
 
@@ -183,6 +201,7 @@ private const val MAX_ELAPSED_SECONDS = 31_536_000
 private const val MAX_ROUTE_DISTANCE_KM = 1_000_000.0
 private const val MAX_PLAN_DAYS = 365
 private const val MAX_UPLOAD_POINTS = 100
+private val SLUG_PATTERN = Regex("^[A-Za-z0-9_-]{22}$")
 private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L
 private val CHAT_MODES = setOf("off", "owner_only", "viewers")
 private val RETENTION_HOURS = setOf(0, 1, 24, 168)

@@ -35,6 +35,7 @@ fun TrackerActivePane(
     onCreateBeacon: (String, Int, Boolean, BeaconChatMode) -> Unit,
     onSetBeaconState: (BeaconPublishStatus) -> Unit,
     onEndBeacon: () -> Unit,
+    onResetBeaconLink: () -> Unit,
     onShareBeacon: (String) -> Unit,
     beaconChatMessages: List<BeaconChatMessage>,
     isBeaconChatLoading: Boolean,
@@ -93,6 +94,7 @@ fun TrackerActivePane(
             onPause = { onSetBeaconState(BeaconPublishStatus.PAUSED) },
             onResume = { onSetBeaconState(BeaconPublishStatus.LIVE) },
             onEnd = onEndBeacon,
+            onResetLink = onResetBeaconLink,
             onShare = onShareBeacon,
         )
 

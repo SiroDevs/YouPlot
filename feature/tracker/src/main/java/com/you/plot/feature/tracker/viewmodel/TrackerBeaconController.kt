@@ -13,6 +13,7 @@ import com.you.plot.core.domain.usecase.tracker.EndBeaconUseCase
 import com.you.plot.core.domain.usecase.tracker.GetBeaconCredentialsUseCase
 import com.you.plot.core.domain.usecase.tracker.ObserveBeaconStateUseCase
 import com.you.plot.core.domain.usecase.tracker.SetBeaconStateUseCase
+import com.you.plot.core.domain.usecase.tracker.ResetBeaconLinkUseCase
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,7 @@ class TrackerBeaconController @Inject constructor(
     private val endBeacon: EndBeaconUseCase,
     private val observeBeaconState: ObserveBeaconStateUseCase,
     private val getBeaconCredentials: GetBeaconCredentialsUseCase,
+    private val resetBeaconLink: ResetBeaconLinkUseCase,
     private val routeRepo: RouteRepo,
     private val chatRepo: BeaconChatRepo,
 ) {
@@ -90,6 +92,9 @@ class TrackerBeaconController @Inject constructor(
 
     // Ends sharing and applies the default one-day retention window.
     suspend fun end(activityId: Long) = endBeacon(activityId, DEFAULT_RETENTION_HOURS)
+
+    // Rotates the viewer link while the beacon continues publishing.
+    suspend fun resetLink(activityId: Long) = resetBeaconLink(activityId)
 
     // Loads recent owner-visible chat messages for the tracker screen.
     suspend fun getChat(activityId: Long): List<BeaconChatMessage> = chatRepo.getMessages(activityId)

@@ -28,6 +28,10 @@
     <string name="beacon_delay_status">Position delay: %1$d minutes</string>
     <string name="beacon_speed_hidden">Speed is hidden from viewers.</string>
     <string name="beacon_share_link">Share link</string>
+    <string name="beacon_reset_link">Reset link</string>
+    <string name="beacon_reset_link_title">Reset this sharing link?</string>
+    <string name="beacon_reset_link_message">The old link will stop working immediately. Share the new link with your viewers.</string>
+    <string name="beacon_reset_link_confirm">Reset link</string>
     <string name="beacon_pause_sharing">Pause sharing</string>
     <string name="beacon_resume_sharing">Resume sharing</string>
     <string name="beacon_stop_sharing">Stop sharing</string>

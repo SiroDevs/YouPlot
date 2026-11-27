@@ -49,6 +49,17 @@ class BeaconLifecycleRepoImpl @Inject constructor(
     // Retrieves the stored share link and publish token for an activity.
     override suspend fun getCredentials(activityId: Long): BeaconCredentials? = tokenStore.get(activityId)
 
+    // Saves the replacement link in encrypted storage and refreshes the owner flow.
+    override suspend fun resetLink(activityId: Long): BeaconCredentials {
+        val credentials = requireNotNull(tokenStore.get(activityId)) { "Beacon credentials are unavailable." }
+        val shareLink = remoteApi.resetLink(credentials.publishToken)
+        val updated = credentials.copy(slug = shareLink.slug, shareUrl = shareLink.shareUrl)
+        tokenStore.save(activityId, updated)
+        val beacon = requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
+        beaconDao.upsert(beacon.copy(updatedAtMillis = System.currentTimeMillis()))
+        return updated
+    }
+
     // Observes non-secret local beacon state for the active tracking screen.
     override fun observeState(activityId: Long): Flow<BeaconLocalState?> =
         beaconDao.observeByActivityId(activityId).map { beacon ->

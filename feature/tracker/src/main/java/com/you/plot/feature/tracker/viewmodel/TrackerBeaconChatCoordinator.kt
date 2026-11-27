@@ -49,6 +49,10 @@ class TrackerBeaconChatCoordinator @Inject constructor(
     fun end(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) =
         runBeaconAction(scope, state) { beaconController.end(activityId) }
 
+    // Rotates the link without changing the live beacon session.
+    fun resetLink(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) =
+        runBeaconAction(scope, state) { beaconController.resetLink(activityId) }
+
     // Refreshes chat history while the active tracker screen is open.
     fun observe(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) {
         refreshJob?.cancel()

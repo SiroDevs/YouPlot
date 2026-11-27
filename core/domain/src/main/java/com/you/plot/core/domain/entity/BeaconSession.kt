@@ -27,6 +27,12 @@ data class BeaconCredentials(
     val expiresAtMillis: Long,
 )
 
+// Carries the replacement capability link returned by the reset endpoint.
+data class BeaconShareLink(
+    val slug: String,
+    val shareUrl: String,
+)
+
 // Describes local beacon options that are safe to show in the tracking UI.
 data class BeaconLocalState(
     val status: String,

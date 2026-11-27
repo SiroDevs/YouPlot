@@ -6,6 +6,7 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.BeaconMediaItem
@@ -77,6 +78,7 @@ interface TrackPointRepo {
 interface BeaconLifecycleRepo {
     suspend fun create(activityId: Long, request: BeaconCreateRequest): BeaconCredentials
     suspend fun getCredentials(activityId: Long): BeaconCredentials?
+    suspend fun resetLink(activityId: Long): BeaconCredentials
     fun observeState(activityId: Long): Flow<BeaconLocalState?>
     suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(activityId: Long, retentionHours: Int)
@@ -85,6 +87,7 @@ interface BeaconLifecycleRepo {
 // Calls the authenticated beacon Edge Functions.
 interface BeaconRemoteApi {
     suspend fun create(request: BeaconCreateRequest): BeaconCredentials
+    suspend fun resetLink(token: String): BeaconShareLink
     suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(token: String, retentionHours: Int): Long?
     suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int
