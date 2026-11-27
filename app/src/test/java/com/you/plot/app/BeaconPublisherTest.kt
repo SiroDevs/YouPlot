@@ -1,0 +1,109 @@
+package com.you.plot.app
+
+import com.you.plot.core.common.entity.GeoFix
+import com.you.plot.core.database.daos.BeaconDao
+import com.you.plot.core.database.model.BeaconEntity
+import com.you.plot.core.domain.repos.BeaconFlushResult
+import com.you.plot.core.domain.repos.BeaconUploadRepo
+import com.you.plot.core.domain.usecase.tracker.FlushBeaconPointsUseCase
+import com.you.plot.feature.tracker.service.BeaconPublisher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+// Verifies that active uploads follow current movement cadence changes.
+class BeaconPublisherTest {
+    // Restarts a pending flush timer when movement changes the upload interval.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cadenceChangeRestartsPendingFlushTimer() = runTest {
+        val uploadRepo = RecordingBeaconUploadRepo()
+        val publisher = BeaconPublisher(
+            LiveBeaconDao(),
+            FlushBeaconPointsUseCase(uploadRepo),
+        )
+        publisher.start(backgroundScope, ACTIVITY_ID)
+        runCurrent()
+
+        publisher.onFix(fix(speedMetersPerSecond = 0.1f))
+        runCurrent()
+        advanceTimeBy(5_000L)
+        publisher.onFix(fix(speedMetersPerSecond = 1f))
+        runCurrent()
+        advanceTimeBy(9_999L)
+        runCurrent()
+        assertEquals(0, uploadRepo.flushCount)
+
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(1, uploadRepo.flushCount)
+        publisher.stop()
+    }
+
+    // Creates a minimal location fix for movement cadence checks.
+    private fun fix(speedMetersPerSecond: Float) = GeoFix(
+        latitude = 0.0,
+        longitude = 0.0,
+        accuracyMeters = 5f,
+        speedMetersPerSecond = speedMetersPerSecond,
+        bearingDegrees = null,
+        altitudeMeters = null,
+        recordedAtMillis = 1_000L,
+    )
+
+    // Records foreground flushes without network or database work.
+    private class RecordingBeaconUploadRepo : BeaconUploadRepo {
+        var flushCount = 0
+
+        // Counts flush requests made by the foreground publisher.
+        override suspend fun flush(activityId: Long): BeaconFlushResult {
+            flushCount += 1
+            return BeaconFlushResult.DRAINED
+        }
+    }
+
+    // Supplies a live beacon row and no-op persistence for publisher tests.
+    private class LiveBeaconDao : BeaconDao {
+        // Provides a live row for the publisher's lifecycle observation.
+        override fun observeByActivityId(activityId: Long): Flow<BeaconEntity?> = flowOf(
+            BeaconEntity(
+                activityId = activityId,
+                remoteId = "remote-id",
+                status = LIVE_STATUS,
+                createdAtMillis = 0L,
+                expiresAtMillis = 0L,
+                updatedAtMillis = 0L,
+                lastUploadedSequence = 0L,
+                showSpeed = true,
+                delaySeconds = 0,
+                chatMode = "viewers",
+            ),
+        )
+
+        // Keeps unused DAO reads empty in this test fake.
+        override suspend fun getByActivityId(activityId: Long): BeaconEntity? = null
+
+        // Keeps unused DAO inserts inert in this test fake.
+        override suspend fun upsert(beacon: BeaconEntity) = Unit
+
+        // Keeps unused upload acknowledgements inert in this test fake.
+        override suspend fun markUploaded(activityId: Long, sequence: Long, updatedAtMillis: Long) = Unit
+
+        // Keeps unused end-state updates inert in this test fake.
+        override suspend fun markEnded(activityId: Long, updatedAtMillis: Long) = Unit
+
+        // Keeps unused entity updates inert in this test fake.
+        override suspend fun update(beacon: BeaconEntity) = Unit
+
+        // Keeps unused deletes inert in this test fake.
+        override suspend fun deleteForActivity(activityId: Long) = Unit
+    }
+}
+
+private const val ACTIVITY_ID = 7L
+private const val LIVE_STATUS = "live"
