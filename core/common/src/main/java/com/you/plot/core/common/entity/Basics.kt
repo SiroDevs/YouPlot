@@ -12,6 +12,7 @@ data class GeoFix(
     val bearingDegrees: Float?,
     val altitudeMeters: Double?,
     val recordedAtMillis: Long,
+    val batteryPercent: Int? = null,
 )
 
 data class RouteCandidate(

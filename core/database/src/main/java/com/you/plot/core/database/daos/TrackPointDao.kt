@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.you.plot.core.database.model.TrackPointEntity
 
 // Reads and writes ordered location breadcrumbs.
@@ -12,6 +13,18 @@ interface TrackPointDao {
     // Adds one breadcrumb without replacing an existing sequence.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(point: TrackPointEntity): Long
+
+    // Finds the next sequence number for an activity.
+    @Query("SELECT COALESCE(MAX(sequence), 0) + 1 FROM track_points WHERE activityId = :activityId")
+    suspend fun getNextSequence(activityId: Long): Long
+
+    // Assigns and inserts the next sequence without allowing concurrent gaps.
+    @Transaction
+    suspend fun insertNext(point: TrackPointEntity): Long {
+        val sequence = getNextSequence(point.activityId)
+        insert(point.copy(sequence = sequence))
+        return sequence
+    }
 
     // Adds a batch of breadcrumbs without replacing existing sequences.
     @Insert(onConflict = OnConflictStrategy.IGNORE)

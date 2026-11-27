@@ -2,6 +2,7 @@ package com.you.plot.core.data.impls
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.BatteryManager
 import android.location.Location
 import android.os.Looper
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -61,5 +62,13 @@ class LocationRepoImpl @Inject constructor(
         bearingDegrees = if (hasBearing()) bearing else null,
         altitudeMeters = if (hasAltitude()) altitude else null,
         recordedAtMillis = time,
+        batteryPercent = currentBatteryPercent(),
     )
+
+    // Reads a supported battery percentage for optional beacon telemetry.
+    private fun currentBatteryPercent(): Int? {
+        val batteryManager = context.getSystemService(BatteryManager::class.java) ?: return null
+        return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            .takeIf { it in 0..100 }
+    }
 }

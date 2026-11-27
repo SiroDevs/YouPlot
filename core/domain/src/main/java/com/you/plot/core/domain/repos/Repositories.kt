@@ -56,6 +56,12 @@ interface LocationRepo {
     suspend fun getLastKnownLocation(): LatLng?
 }
 
+// Persists a full-fidelity breadcrumb for an activity.
+interface TrackPointRepo {
+    // Records a fix and returns its activity-local sequence.
+    suspend fun record(activityId: Long, fix: GeoFix): Long
+}
+
 interface StartPointRepo {
     fun getAll(): Flow<List<StartPoint>>
     fun getFavorites(): Flow<List<StartPoint>>

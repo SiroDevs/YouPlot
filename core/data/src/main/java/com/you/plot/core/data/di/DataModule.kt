@@ -5,11 +5,13 @@ import com.you.plot.core.data.impls.PlanRepoImpl
 import com.you.plot.core.data.impls.RouteRepoImpl
 import com.you.plot.core.data.impls.ActivityRepoImpl
 import com.you.plot.core.data.impls.StartPointRepoImpl
+import com.you.plot.core.data.impls.TrackPointRepoImpl
 import com.you.plot.core.domain.repos.LocationRepo
 import com.you.plot.core.domain.repos.PlanRepo
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.repos.StartPointRepo
+import com.you.plot.core.domain.repos.TrackPointRepo
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -34,4 +36,8 @@ abstract class DataModule {
 
     @Binds @Singleton
     abstract fun bindStartPointRepo(impl: StartPointRepoImpl): StartPointRepo
+
+    // Binds local activity breadcrumbs to their database repository.
+    @Binds @Singleton
+    abstract fun bindTrackPointRepo(impl: TrackPointRepoImpl): TrackPointRepo
 }

@@ -11,6 +11,7 @@ import com.you.plot.core.domain.usecase.tracker.CompleteActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.PauseActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.ResumeActivityUseCase
+import com.you.plot.core.domain.usecase.tracker.RecordTrackPointUseCase
 import com.you.plot.core.domain.usecase.tracker.UpdateActivityLocationUseCase
 import com.you.plot.feature.tracker.R
 import dagger.hilt.android.AndroidEntryPoint
@@ -34,6 +35,7 @@ class TrackingService : Service() {
     @Inject lateinit var getActiveActivityUseCase: GetActiveActivityUseCase
     @Inject lateinit var pauseActivityUseCase: PauseActivityUseCase
     @Inject lateinit var resumeActivityUseCase: ResumeActivityUseCase
+    @Inject lateinit var recordTrackPointUseCase: RecordTrackPointUseCase
     @Inject lateinit var completeActivityUseCase: CompleteActivityUseCase
     @Inject lateinit var waypointController: TrackingWaypointController
 
@@ -113,6 +115,7 @@ class TrackingService : Service() {
                     if (!geoFixFilter.accept(fix)) return@collect
                     val location = LatLng(fix.latitude, fix.longitude)
                     val updated = activityMutex.withLock {
+                        recordTrackPointUseCase(activityId, fix)
                         updateLocationUseCase(activityId, fix)
                         waypointController.onLocation(activityId, location)
                     }
