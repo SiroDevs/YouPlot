@@ -151,6 +151,13 @@ fun TrackerScreen(
                         Intent.createChooser(shareIntent, context.getString(R.string.beacon_share_chooser)),
                     )
                 },
+                beaconChatMessages = state.beaconChatMessages,
+                isBeaconChatLoading = state.isBeaconChatLoading,
+                beaconChatError = state.beaconChatError,
+                onRefreshBeaconChat = viewModel::refreshBeaconChat,
+                onSendBeaconChatMessage = viewModel::sendBeaconChatMessage,
+                onModerateBeaconChat = viewModel::moderateBeaconChat,
+                onSetBeaconChatMode = viewModel::setBeaconChatMode,
                 modifier = Modifier.padding(padding),
             )
         }

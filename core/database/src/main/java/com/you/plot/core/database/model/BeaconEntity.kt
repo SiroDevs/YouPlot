@@ -1,6 +1,7 @@
 package com.you.plot.core.database.model
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 
@@ -26,4 +27,5 @@ data class BeaconEntity(
     val lastUploadedSequence: Long,
     val showSpeed: Boolean,
     val delaySeconds: Int,
+    @ColumnInfo(defaultValue = "'viewers'") val chatMode: String,
 )

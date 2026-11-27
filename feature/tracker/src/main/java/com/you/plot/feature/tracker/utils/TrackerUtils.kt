@@ -7,6 +7,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconChatMessage
+import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.WaypointProgress
 
 // Holds the non-secret link and sharing state shown during tracking.
@@ -15,6 +17,7 @@ data class TrackerBeaconUiState(
     val shareUrl: String?,
     val showSpeed: Boolean,
     val delaySeconds: Int,
+    val chatMode: BeaconChatMode,
 ) {
     val publishStatus: BeaconPublishStatus?
         get() = when (status) {
@@ -28,6 +31,9 @@ data class TrackerUiState(
     val activity: ActivityActivity? = null,
     val beacon: TrackerBeaconUiState? = null,
     val isBeaconActionLoading: Boolean = false,
+    val beaconChatMessages: List<BeaconChatMessage> = emptyList(),
+    val isBeaconChatLoading: Boolean = false,
+    val beaconChatError: String? = null,
     val isLoading: Boolean = true,
     // Permission flow (spec §3.1)
     val locationPermissionGranted: Boolean = false,

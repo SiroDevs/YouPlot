@@ -37,7 +37,7 @@ import com.you.plot.core.database.model.WaypointEntity
         BeaconEntity::class,
         WaypointEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -146,6 +146,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE start_points ADD COLUMN isPrivate INTEGER NOT NULL DEFAULT 0")
                 database.execSQL("ALTER TABLE start_points ADD COLUMN privacyRadiusM INTEGER NOT NULL DEFAULT 500")
+            }
+        }
+
+        // Adds the selected chat access mode without changing existing beacon records.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE beacons ADD COLUMN chatMode TEXT NOT NULL DEFAULT 'viewers'")
             }
         }
     }

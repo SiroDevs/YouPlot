@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 
@@ -36,7 +37,7 @@ import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 fun BeaconSharingControls(
     beacon: TrackerBeaconUiState?,
     isLoading: Boolean,
-    onCreate: (String, Int, Boolean) -> Unit,
+    onCreate: (String, Int, Boolean, BeaconChatMode) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onEnd: () -> Unit,
@@ -79,6 +80,7 @@ fun BeaconSharingControls(
                 beacon.delaySeconds.takeIf { it > 0 }?.let { delaySeconds ->
                     Text(stringResource(R.string.beacon_delay_status, delaySeconds / SECONDS_PER_MINUTE))
                 }
+                Text(stringResource(chatModeLabel(beacon.chatMode)))
                 if (!beacon.showSpeed) {
                     Text(stringResource(R.string.beacon_speed_hidden))
                 }
@@ -109,9 +111,9 @@ fun BeaconSharingControls(
         BeaconSetupDialog(
             isLoading = isLoading,
             onDismiss = { showSetup = false },
-            onCreate = { alias, delaySeconds, showSpeed ->
+            onCreate = { alias, delaySeconds, showSpeed, chatMode ->
                 showSetup = false
-                onCreate(alias, delaySeconds, showSpeed)
+                onCreate(alias, delaySeconds, showSpeed, chatMode)
             },
         )
     }
@@ -122,12 +124,14 @@ fun BeaconSharingControls(
 private fun BeaconSetupDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (String, Int, Boolean) -> Unit,
+    onCreate: (String, Int, Boolean, BeaconChatMode) -> Unit,
 ) {
     var alias by rememberSaveable { mutableStateOf("") }
     var delaySeconds by rememberSaveable { mutableStateOf(DEFAULT_DELAY_SECONDS) }
     var showSpeed by rememberSaveable { mutableStateOf(true) }
     var showDelayOptions by remember { mutableStateOf(false) }
+    var chatMode by rememberSaveable { mutableStateOf(BeaconChatMode.VIEWERS) }
+    var showChatModes by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -163,11 +167,23 @@ private fun BeaconSetupDialog(
                     Text(stringResource(R.string.beacon_show_speed), Modifier.weight(1f))
                     Switch(checked = showSpeed, onCheckedChange = { enabled -> showSpeed = enabled })
                 }
+                Text(stringResource(R.string.beacon_chat_mode_label))
+                Button(onClick = { showChatModes = true }) {
+                    Text(stringResource(chatModeLabel(chatMode)))
+                }
+                DropdownMenu(expanded = showChatModes, onDismissRequest = { showChatModes = false }) {
+                    BeaconChatMode.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(chatModeLabel(option))) },
+                            onClick = { chatMode = option; showChatModes = false },
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(alias.trim(), delaySeconds, showSpeed) },
+                onClick = { onCreate(alias.trim(), delaySeconds, showSpeed, chatMode) },
                 enabled = alias.isNotBlank() && !isLoading,
             ) {
                 Text(stringResource(R.string.beacon_create_link))
@@ -187,6 +203,12 @@ private fun delayOptionLabel(delaySeconds: Int): Int = when (delaySeconds) {
     300 -> R.string.beacon_delay_five_minutes
     900 -> R.string.beacon_delay_fifteen_minutes
     else -> R.string.beacon_delay_none
+}
+
+private fun chatModeLabel(mode: BeaconChatMode): Int = when (mode) {
+    BeaconChatMode.OFF -> R.string.beacon_chat_off
+    BeaconChatMode.OWNER_ONLY -> R.string.beacon_chat_owner_only
+    BeaconChatMode.VIEWERS -> R.string.beacon_chat_viewers
 }
 
 private const val MAX_ALIAS_LENGTH = 32

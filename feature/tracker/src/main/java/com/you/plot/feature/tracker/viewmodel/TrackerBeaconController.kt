@@ -3,6 +3,9 @@ package com.you.plot.feature.tracker.viewmodel
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconChatMessage
+import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.repos.BeaconChatRepo
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.usecase.tracker.CreateBeaconUseCase
@@ -23,6 +26,7 @@ class TrackerBeaconController @Inject constructor(
     private val observeBeaconState: ObserveBeaconStateUseCase,
     private val getBeaconCredentials: GetBeaconCredentialsUseCase,
     private val routeRepo: RouteRepo,
+    private val chatRepo: BeaconChatRepo,
 ) {
     // Combines public local status with the encrypted share link for display.
     fun observe(activityId: Long): Flow<TrackerBeaconUiState?> =
@@ -34,6 +38,8 @@ class TrackerBeaconController @Inject constructor(
                     shareUrl = credentials?.shareUrl,
                     showSpeed = state.showSpeed,
                     delaySeconds = state.delaySeconds,
+                    chatMode = BeaconChatMode.entries.firstOrNull { it.value == state.chatMode }
+                        ?: BeaconChatMode.VIEWERS,
                 )
             }
         }
@@ -44,6 +50,7 @@ class TrackerBeaconController @Inject constructor(
         alias: String,
         delaySeconds: Int,
         showSpeed: Boolean,
+        chatMode: BeaconChatMode,
     ) {
         require(alias.isNotBlank()) { "Beacon alias is required." }
         require(alias.length <= MAX_ALIAS_LENGTH) { "Beacon alias is too long." }
@@ -55,6 +62,7 @@ class TrackerBeaconController @Inject constructor(
                 title = route?.name,
                 sport = route?.sportType?.name,
                 showSpeed = showSpeed,
+                chatMode = chatMode.value,
                 delaySeconds = delaySeconds,
                 route = route,
                 waypointEtas = activity.waypointProgress.associate { progress ->
@@ -81,6 +89,20 @@ class TrackerBeaconController @Inject constructor(
 
     // Ends sharing and applies the default one-day retention window.
     suspend fun end(activityId: Long) = endBeacon(activityId, DEFAULT_RETENTION_HOURS)
+
+    // Loads recent owner-visible chat messages for the tracker screen.
+    suspend fun getChat(activityId: Long): List<BeaconChatMessage> = chatRepo.getMessages(activityId)
+
+    // Sends a bounded message through the owner's publish token.
+    suspend fun sendChatMessage(activityId: Long, body: String): BeaconChatMessage =
+        chatRepo.sendMessage(activityId, body)
+
+    // Deletes a message or mutes the viewer who sent it.
+    suspend fun moderateChat(activityId: Long, messageId: String, action: String) =
+        chatRepo.moderate(activityId, messageId, action)
+
+    // Applies a chat access mode and persists it alongside local beacon state.
+    suspend fun setChatMode(activityId: Long, mode: BeaconChatMode) = chatRepo.setMode(activityId, mode)
 }
 
 private const val MAX_ALIAS_LENGTH = 32

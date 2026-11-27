@@ -11,7 +11,7 @@ data class BeaconCreateRequest(
     val alias: String,
     val title: String? = null,
     val sport: String? = null,
-    val chatMode: String = "viewers",
+    val chatMode: String = BeaconChatMode.VIEWERS.value,
     val showSpeed: Boolean = true,
     val delaySeconds: Int = 0,
     val route: Route? = null,
@@ -32,6 +32,7 @@ data class BeaconLocalState(
     val status: String,
     val showSpeed: Boolean,
     val delaySeconds: Int,
+    val chatMode: String,
 )
 
 // Carries safe activity statistics exposed to beacon viewers.

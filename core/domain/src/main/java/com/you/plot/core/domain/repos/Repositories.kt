@@ -6,6 +6,8 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconChatMessage
+import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
@@ -83,6 +85,22 @@ interface BeaconRemoteApi {
     suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(token: String, retentionHours: Int): Long?
     suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int
+}
+
+// Reads owner chat and sends moderation actions through the beacon capability.
+interface BeaconChatRemoteApi {
+    suspend fun getMessages(slug: String): List<BeaconChatMessage>
+    suspend fun sendMessage(token: String, slug: String, body: String): BeaconChatMessage
+    suspend fun moderate(token: String, slug: String, messageId: String, action: String)
+    suspend fun setMode(token: String, slug: String, mode: BeaconChatMode)
+}
+
+// Provides owner chat operations without exposing the publish token to UI code.
+interface BeaconChatRepo {
+    suspend fun getMessages(activityId: Long): List<BeaconChatMessage>
+    suspend fun sendMessage(activityId: Long, body: String): BeaconChatMessage
+    suspend fun moderate(activityId: Long, messageId: String, action: String)
+    suspend fun setMode(activityId: Long, mode: BeaconChatMode)
 }
 
 // Drains one activity's eligible local beacon point queue.

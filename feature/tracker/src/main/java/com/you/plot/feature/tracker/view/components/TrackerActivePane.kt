@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconChatMessage
+import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 
 // Wires the live map, activity controls, and beacon sharing actions together.
@@ -29,10 +31,17 @@ fun TrackerActivePane(
     onFinish: () -> Unit,
     beacon: TrackerBeaconUiState?,
     isBeaconActionLoading: Boolean,
-    onCreateBeacon: (String, Int, Boolean) -> Unit,
+    onCreateBeacon: (String, Int, Boolean, BeaconChatMode) -> Unit,
     onSetBeaconState: (BeaconPublishStatus) -> Unit,
     onEndBeacon: () -> Unit,
     onShareBeacon: (String) -> Unit,
+    beaconChatMessages: List<BeaconChatMessage>,
+    isBeaconChatLoading: Boolean,
+    beaconChatError: String?,
+    onRefreshBeaconChat: () -> Unit,
+    onSendBeaconChatMessage: (String) -> Unit,
+    onModerateBeaconChat: (String, String) -> Unit,
+    onSetBeaconChatMode: (BeaconChatMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -76,6 +85,19 @@ fun TrackerActivePane(
             onEnd = onEndBeacon,
             onShare = onShareBeacon,
         )
+
+        beacon?.let { currentBeacon ->
+            BeaconOwnerChatControls(
+                beacon = currentBeacon,
+                messages = beaconChatMessages,
+                isLoading = isBeaconChatLoading,
+                error = beaconChatError,
+                onRefresh = onRefreshBeaconChat,
+                onSend = onSendBeaconChatMessage,
+                onModerate = onModerateBeaconChat,
+                onSetMode = onSetBeaconChatMode,
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
     }

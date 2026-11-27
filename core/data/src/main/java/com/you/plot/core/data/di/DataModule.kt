@@ -7,8 +7,10 @@ import com.you.plot.core.data.impls.ActivityRepoImpl
 import com.you.plot.core.data.impls.StartPointRepoImpl
 import com.you.plot.core.data.impls.TrackPointRepoImpl
 import com.you.plot.core.data.impls.BeaconLifecycleRepoImpl
+import com.you.plot.core.data.impls.BeaconChatRepoImpl
 import com.you.plot.core.data.impls.BeaconUploadRepoImpl
 import com.you.plot.core.data.network.BeaconApiImpl
+import com.you.plot.core.data.network.BeaconChatApiImpl
 import com.you.plot.core.data.security.AndroidBeaconTokenStore
 import com.you.plot.core.data.work.WorkManagerBeaconFlushScheduler
 import com.you.plot.core.domain.repos.LocationRepo
@@ -18,9 +20,11 @@ import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.repos.StartPointRepo
 import com.you.plot.core.domain.repos.TrackPointRepo
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.BeaconChatRepo
 import com.you.plot.core.domain.repos.BeaconUploadRepo
 import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.BeaconRemoteApi
+import com.you.plot.core.domain.repos.BeaconChatRemoteApi
 import com.you.plot.core.domain.repos.BeaconTokenStore
 import dagger.Binds
 import dagger.Module
@@ -55,6 +59,10 @@ abstract class DataModule {
     @Binds @Singleton
     abstract fun bindBeaconLifecycleRepo(impl: BeaconLifecycleRepoImpl): BeaconLifecycleRepo
 
+    // Binds owner chat, sending, and moderation operations.
+    @Binds @Singleton
+    abstract fun bindBeaconChatRepo(impl: BeaconChatRepoImpl): BeaconChatRepo
+
     // Binds durable beacon point uploads to their Room-backed queue.
     @Binds @Singleton
     abstract fun bindBeaconUploadRepo(impl: BeaconUploadRepoImpl): BeaconUploadRepo
@@ -66,6 +74,10 @@ abstract class DataModule {
     // Binds beacon Edge Function requests to Ktor.
     @Binds @Singleton
     abstract fun bindBeaconRemoteApi(impl: BeaconApiImpl): BeaconRemoteApi
+
+    // Binds owner chat Edge Function and history calls.
+    @Binds @Singleton
+    abstract fun bindBeaconChatRemoteApi(impl: BeaconChatApiImpl): BeaconChatRemoteApi
 
     // Binds capability credential storage to Android Keystore encryption.
     @Binds @Singleton

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.WaypointProgress
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
@@ -20,7 +21,6 @@ import com.you.plot.feature.tracker.utils.TrackerUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,12 +32,13 @@ import javax.inject.Inject
 @HiltViewModel
 class TrackerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val startActivityUseCase: StartActivityUseCase,
     private val getActiveActivityUseCase: GetActiveActivityUseCase,
     private val observeActivityUseCase: ObserveActivityUseCase,
     private val activityRepo: ActivityRepo,
     private val beaconController: TrackerBeaconController,
+    private val chatCoordinator: TrackerBeaconChatCoordinator,
 ) : ViewModel() {
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
     private val _state = MutableStateFlow(TrackerUiState())
@@ -46,7 +47,6 @@ class TrackerViewModel @Inject constructor(
     private var activityJob: Job? = null
     private var beaconJob: Job? = null
     private var dismissedStopWaypointId: Long? = null
-
     init {
         loadOrCreateActivity()
     }
@@ -71,6 +71,7 @@ class TrackerViewModel @Inject constructor(
                 _state.update { currentState -> currentState.copy(beacon = beacon) }
             }
         }
+        chatCoordinator.observe(id, viewModelScope, _state)
         activityJob = viewModelScope.launch {
             observeActivityUseCase(id).collect { activity ->
                 val visibleActivity = activity?.takeUnless { it.status == ActivityStatus.COMPLETED }
@@ -118,7 +119,6 @@ class TrackerViewModel @Inject constructor(
         _state.update { it.copy(locationPermissionGranted = granted) }
         _state.value.activity?.let(::startServiceWhenReady)
     }
-
     fun onLocationServicesResult(enabled: Boolean) {
         _state.update { it.copy(locationServicesEnabled = enabled) }
         _state.value.activity?.let(::startServiceWhenReady)
@@ -129,7 +129,6 @@ class TrackerViewModel @Inject constructor(
 
     fun dismissPermissionRationale() =
         _state.update { it.copy(showPermissionRationale = false) }
-
     fun startActivity() {
         if (!_state.value.allPermissionsGranted) {
             _state.update { it.copy(showPermissionRationale = true) }
@@ -168,37 +167,45 @@ class TrackerViewModel @Inject constructor(
     fun completeActivity() = sendServiceAction(TrackingService.ACTION_STOP)
 
     // Creates a link and starts sharing with the selected device-side delay.
-    fun createBeacon(alias: String, delaySeconds: Int, showSpeed: Boolean) {
+    fun createBeacon(alias: String, delaySeconds: Int, showSpeed: Boolean, chatMode: BeaconChatMode) {
         val activity = _state.value.activity ?: return
-        runBeaconAction { beaconController.create(activity, alias, delaySeconds, showSpeed) }
+        chatCoordinator.create(activity, alias, delaySeconds, showSpeed, chatMode, viewModelScope, _state)
     }
 
     // Pauses or resumes viewer updates for the active activity.
     fun setBeaconState(status: BeaconPublishStatus) {
         val activity = _state.value.activity ?: return
-        runBeaconAction { beaconController.setState(activity, status) }
+        chatCoordinator.setBeaconState(activity, status, viewModelScope, _state)
     }
 
     // Ends link sharing for the active activity.
     fun endBeacon() {
         val activityId = _state.value.activity?.id ?: return
-        runBeaconAction { beaconController.end(activityId) }
+        chatCoordinator.end(activityId, viewModelScope, _state)
     }
 
-    // Runs a beacon request and reports a localized failure without exposing response data.
-    private fun runBeaconAction(action: suspend () -> Unit) {
-        viewModelScope.launch {
-            _state.update { it.copy(isBeaconActionLoading = true, error = null) }
-            try {
-                action()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _state.update { it.copy(error = context.getString(R.string.beacon_action_failed)) }
-            } finally {
-                _state.update { it.copy(isBeaconActionLoading = false) }
-            }
-        }
+    // Sends an owner reply and refreshes the visible conversation.
+    fun sendBeaconChatMessage(body: String) {
+        val activityId = _state.value.activity?.id ?: return
+        chatCoordinator.send(activityId, body, viewModelScope, _state)
+    }
+
+    // Refreshes recent messages after a manual request from the owner panel.
+    fun refreshBeaconChat() {
+        val activityId = _state.value.activity?.id ?: return
+        chatCoordinator.refresh(activityId, viewModelScope, _state)
+    }
+
+    // Moderates one chat message and removes deleted content immediately.
+    fun moderateBeaconChat(messageId: String, action: String) {
+        val activityId = _state.value.activity?.id ?: return
+        chatCoordinator.moderate(activityId, messageId, action, viewModelScope, _state)
+    }
+
+    // Changes who may send messages while the beacon remains active.
+    fun setBeaconChatMode(mode: BeaconChatMode) {
+        val activityId = _state.value.activity?.id ?: return
+        chatCoordinator.setMode(activityId, mode, viewModelScope, _state)
     }
 
     fun clearError() = _state.update { it.copy(error = null) }
@@ -207,5 +214,6 @@ class TrackerViewModel @Inject constructor(
         super.onCleared()
         activityJob?.cancel()
         beaconJob?.cancel()
+        chatCoordinator.cancel()
     }
 }

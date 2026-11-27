@@ -33,6 +33,10 @@
     <string name="beacon_stop_sharing">Stop sharing</string>
     <string name="beacon_setup_title">Go Live</string>
     <string name="beacon_setup_description">Choose what viewers can see before creating your link.</string>
+    <string name="beacon_chat_mode_label">Chat access</string>
+    <string name="beacon_chat_off">Chat off</string>
+    <string name="beacon_chat_owner_only">Owner only</string>
+    <string name="beacon_chat_viewers">Viewers can chat</string>
     <string name="beacon_alias_label">Name shown to viewers</string>
     <string name="beacon_show_speed">Share my speed</string>
     <string name="beacon_delay_label">Position delay</string>
@@ -44,4 +48,21 @@
     <string name="beacon_cancel">Cancel</string>
     <string name="beacon_share_message">Follow my activity on YouPlot: %1$s</string>
     <string name="beacon_share_chooser">Share your activity</string>
+    <string name="beacon_chat_title">Beacon chat</string>
+    <string name="beacon_chat_open">Open chat</string>
+    <string name="beacon_chat_close">Close chat</string>
+    <string name="beacon_chat_refresh">Refresh messages</string>
+    <string name="beacon_chat_loading">Loading messages…</string>
+    <string name="beacon_chat_ended">This beacon ended. Chat is read-only.</string>
+    <string name="beacon_chat_paused">Sharing is paused. You can read chat but cannot send.</string>
+    <string name="beacon_chat_closed">Chat is off for this beacon.</string>
+    <string name="beacon_chat_empty">No messages yet.</string>
+    <string name="beacon_chat_message">Message</string>
+    <string name="beacon_chat_send">Send reply</string>
+    <string name="beacon_chat_mute">Mute viewer</string>
+    <string name="beacon_chat_delete">Delete message</string>
+    <string name="beacon_chat_viewer">Viewer</string>
+    <string name="beacon_chat_owner">You</string>
+    <string name="beacon_chat_action_failed">Couldn’t update chat. Check your connection and try again.</string>
+    <string name="beacon_chat_unavailable">Chat is temporarily unavailable.</string>
 </resources>
