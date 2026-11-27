@@ -53,6 +53,9 @@ abstract class AppDatabase : RoomDatabase() {
                     "ALTER TABLE activitys ADD COLUMN pausedDurationMs INTEGER NOT NULL DEFAULT 0",
                 )
                 database.execSQL("ALTER TABLE activitys ADD COLUMN pausedAt INTEGER")
+                database.execSQL("ALTER TABLE activitys ADD COLUMN pendingStopWaypointId INTEGER")
+                database.execSQL("ALTER TABLE activitys ADD COLUMN activeStopWaypointId INTEGER")
+                database.execSQL("ALTER TABLE activitys ADD COLUMN lastStopReminderWaypointId INTEGER")
                 database.execSQL(
                     """UPDATE activitys
                         SET pausedDurationMs = MAX(0, ? - startedAt - elapsedTime * 1000),

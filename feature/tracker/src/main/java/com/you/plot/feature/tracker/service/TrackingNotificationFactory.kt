@@ -10,6 +10,9 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.you.plot.core.common.utils.NotifConstants
 import com.you.plot.feature.tracker.R
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 
 class TrackingNotificationFactory(private val context: Context) {
 
@@ -51,6 +54,18 @@ class TrackingNotificationFactory(private val context: Context) {
     fun show(contentText: String) {
         context.getSystemService(NotificationManager::class.java)
             .notify(NotifConstants.NOTIF_TRACKING_ID, build(contentText))
+    }
+
+    fun showActivityStats(distanceKm: Double, speedKmh: Double, etaMs: Long?) {
+        val eta = etaMs?.let {
+            val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it))
+            context.getString(R.string.tracking_notification_eta, time)
+        }.orEmpty()
+        show(context.getString(R.string.tracking_notification_stats, distanceKm, speedKmh, eta))
+    }
+
+    fun showWaypointReminder(name: String) {
+        show(context.getString(R.string.tracking_notification_waypoint, name))
     }
 
     private fun serviceIntent(action: String, requestCode: Int): PendingIntent {

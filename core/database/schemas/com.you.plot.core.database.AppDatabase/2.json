@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "aebefbd036735e7074fe6159a9695f94",
+    "identityHash": "dbe6f65661c22e1f7159b08ef99ed567",
     "entities": [
       {
         "tableName": "activitys",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `planId` INTEGER NOT NULL, `routeId` INTEGER NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER, `elapsedTime` INTEGER NOT NULL, `pausedDurationMs` INTEGER NOT NULL DEFAULT 0, `pausedAt` INTEGER, `currentLat` REAL, `currentLng` REAL, `currentSpeed` REAL NOT NULL, `distCovered` REAL NOT NULL, `waypointProgress` TEXT NOT NULL, `estimatedCompletion` INTEGER, FOREIGN KEY(`planId`) REFERENCES `plans`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `planId` INTEGER NOT NULL, `routeId` INTEGER NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER, `elapsedTime` INTEGER NOT NULL, `pausedDurationMs` INTEGER NOT NULL DEFAULT 0, `pausedAt` INTEGER, `pendingStopWaypointId` INTEGER, `activeStopWaypointId` INTEGER, `lastStopReminderWaypointId` INTEGER, `currentLat` REAL, `currentLng` REAL, `currentSpeed` REAL NOT NULL, `distCovered` REAL NOT NULL, `waypointProgress` TEXT NOT NULL, `estimatedCompletion` INTEGER, FOREIGN KEY(`planId`) REFERENCES `plans`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -53,6 +53,21 @@
           {
             "fieldPath": "pausedAt",
             "columnName": "pausedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "pendingStopWaypointId",
+            "columnName": "pendingStopWaypointId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activeStopWaypointId",
+            "columnName": "activeStopWaypointId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastStopReminderWaypointId",
+            "columnName": "lastStopReminderWaypointId",
             "affinity": "INTEGER"
           },
           {
@@ -676,7 +691,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'aebefbd036735e7074fe6159a9695f94')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dbe6f65661c22e1f7159b08ef99ed567')"
     ]
   }
 }

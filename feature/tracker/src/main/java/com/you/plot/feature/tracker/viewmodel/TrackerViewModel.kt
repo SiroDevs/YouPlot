@@ -7,14 +7,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.you.plot.core.common.entity.ActivityStatus
-import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.WaypointProgress
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.ObserveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.StartActivityUseCase
-import com.you.plot.feature.tracker.service.StopVerifier
 import com.you.plot.feature.tracker.service.TrackingService
 import com.you.plot.feature.tracker.utils.TrackerUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,9 +39,8 @@ class TrackerViewModel @Inject constructor(
     private val _state = MutableStateFlow(TrackerUiState())
     val state: StateFlow<TrackerUiState> = _state.asStateFlow()
 
-    private var activityId = 0L
     private var activityJob: Job? = null
-    private val stopVerifier = StopVerifier()
+    private var dismissedStopWaypointId: Long? = null
 
     init {
         loadOrCreateActivity()
@@ -53,7 +50,6 @@ class TrackerViewModel @Inject constructor(
         viewModelScope.launch {
             val existing = getActiveActivityUseCase()
             if (existing != null && existing.planId == planId) {
-                activityId = existing.id
                 observeActivity(existing.id)
                 startServiceWhenReady(existing)
             } else {
@@ -66,17 +62,28 @@ class TrackerViewModel @Inject constructor(
         activityJob?.cancel()
         activityJob = viewModelScope.launch {
             observeActivityUseCase(id).collect { activity ->
-                val previousLocation = _state.value.activity?.currentLocation
                 val visibleActivity = activity?.takeUnless { it.status == ActivityStatus.COMPLETED }
-                _state.update { it.copy(activity = visibleActivity, isLoading = false) }
-                checkWaypointStopReminder(visibleActivity)
-
-                val location = visibleActivity?.currentLocation
-                if (location != null && location != previousLocation) {
-                    processStopVerification(location)
+                val pendingStop = pendingStopReminder(visibleActivity)
+                _state.update {
+                    it.copy(
+                        activity = visibleActivity,
+                        pendingStopWaypoint = pendingStop,
+                        showFullScreenStopReminder = pendingStop != null,
+                        isLoading = false,
+                    )
                 }
             }
         }
+    }
+
+    private fun pendingStopReminder(activity: ActivityActivity?): WaypointProgress? {
+        val pendingId = activity?.pendingStopWaypointId
+        if (pendingId == null) {
+            dismissedStopWaypointId = null
+            return null
+        }
+        if (pendingId == dismissedStopWaypointId) return null
+        return activity.waypointProgress.firstOrNull { it.waypoint.id == pendingId }
     }
 
     private fun startServiceWhenReady(activity: ActivityActivity) {
@@ -122,7 +129,6 @@ class TrackerViewModel @Inject constructor(
             _state.update { it.copy(isLoading = true) }
             runCatching { startActivityUseCase(planId) }
                 .onSuccess { id ->
-                    activityId = id
                     observeActivity(id)
                     activityRepo.getActivityById(id)?.let(::startServiceWhenReady)
                 }
@@ -132,66 +138,16 @@ class TrackerViewModel @Inject constructor(
         }
     }
 
-    private fun processStopVerification(location: LatLng) {
-        val advance = stopVerifier.advance(location)
-        when (advance.outcome) {
-            StopVerifier.Outcome.SKIPPED -> markWaypointSkipped(advance.waypoint)
-            StopVerifier.Outcome.CONFIRMED -> _state.update { it.copy(pendingStopWaypoint = null) }
-            StopVerifier.Outcome.ONGOING -> Unit
-        }
-    }
-
-    private fun markWaypointSkipped(waypoint: WaypointProgress?) {
-        val target = waypoint ?: return
-        viewModelScope.launch {
-            val current = activityRepo.getActivityById(activityId) ?: return@launch
-            val updated = current.copy(
-                waypointProgress = current.waypointProgress.map { progress ->
-                    if (progress.waypoint.id == target.waypoint.id) {
-                        progress.copy(wasSkipped = true)
-                    } else {
-                        progress
-                    }
-                },
-            )
-            activityRepo.updateActivity(updated)
-            _state.update { it.copy(pendingStopWaypoint = null) }
-        }
-    }
-
-    private fun checkWaypointStopReminder(activity: ActivityActivity?) {
-        if (_state.value.showFullScreenStopReminder) return
-        val pendingId = _state.value.pendingStopWaypoint?.waypoint?.id
-        val arrived = activity?.waypointProgress?.firstOrNull { progress ->
-            progress.isReached &&
-                !progress.wasSkipped &&
-                progress.waypoint.isStopPlanned &&
-                progress.waypoint.id != pendingId
-        }
-        if (arrived != null) {
-            _state.update {
-                it.copy(
-                    pendingStopWaypoint = arrived,
-                    showFullScreenStopReminder = true,
-                )
-            }
-        }
-    }
-
     fun onStopAcknowledged() {
-        val waypoint = _state.value.pendingStopWaypoint ?: return
-        stopVerifier.begin(waypoint, _state.value.activity?.currentLocation)
-        _state.update { it.copy(showFullScreenStopReminder = false) }
+        dismissedStopWaypointId = _state.value.pendingStopWaypoint?.waypoint?.id
+        _state.update { it.copy(pendingStopWaypoint = null, showFullScreenStopReminder = false) }
+        sendServiceAction(TrackingService.ACTION_ACKNOWLEDGE_STOP)
     }
 
     fun onStopIgnored() {
-        _state.update {
-            it.copy(
-                pendingStopWaypoint = null,
-                showFullScreenStopReminder = false,
-            )
-        }
-        stopVerifier.cancel()
+        dismissedStopWaypointId = _state.value.pendingStopWaypoint?.waypoint?.id
+        _state.update { it.copy(pendingStopWaypoint = null, showFullScreenStopReminder = false) }
+        sendServiceAction(TrackingService.ACTION_IGNORE_STOP)
     }
 
     fun pauseActivity() = sendServiceAction(TrackingService.ACTION_PAUSE)

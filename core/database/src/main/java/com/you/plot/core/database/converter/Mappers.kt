@@ -42,6 +42,9 @@ fun ActivityActivity.toEntity() = ActivityEntity(
     id = id, planId = planId, routeId = routeId, status = status.name,
     startedAt = startedAt, elapsedTime = elapsedTime,
     pausedDurationMs = pausedDurationMs, pausedAt = pausedAt,
+    pendingStopWaypointId = pendingStopWaypointId,
+    activeStopWaypointId = activeStopWaypointId,
+    lastStopReminderWaypointId = lastStopReminderWaypointId,
     currentLat = currentLocation?.latitude, currentLng = currentLocation?.longitude,
     currentSpeed = currentSpeed, distCovered = distCovered,
     waypointProgress = waypointProgress.toJson(),
@@ -53,6 +56,9 @@ fun ActivityEntity.toDomain() = ActivityActivity(
     status = ActivityStatus.valueOf(status),
     startedAt = startedAt, elapsedTime = elapsedTime,
     pausedDurationMs = pausedDurationMs, pausedAt = pausedAt,
+    pendingStopWaypointId = pendingStopWaypointId,
+    activeStopWaypointId = activeStopWaypointId,
+    lastStopReminderWaypointId = lastStopReminderWaypointId,
     currentLocation = if (currentLat != null && currentLng != null) LatLng(
         currentLat,
         currentLng
