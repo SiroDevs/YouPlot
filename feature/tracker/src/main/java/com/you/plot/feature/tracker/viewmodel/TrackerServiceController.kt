@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.domain.entity.ActivityActivity
+import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.service.TrackingService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -27,6 +28,8 @@ class TrackerServiceController @Inject constructor(
         if (activity.status != ActivityStatus.IN_PROGRESS || !permissionsGranted) return null
         return runCatching { start(activity.id) }
     }
+
+    fun startFailureMessage(): String = context.getString(R.string.tracker_start_failed)
 
     // Sends a pause, resume, stop, or waypoint reminder action.
     fun send(action: String) {

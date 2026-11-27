@@ -102,7 +102,7 @@ class TrackerViewModel @Inject constructor(
 
     private fun startServiceWhenReady(activity: ActivityActivity) =
         trackingServiceController.startWhenReady(activity, _state.value.allPermissionsGranted)
-            ?.onFailure { error -> _state.update { it.copy(error = error.message) } }
+            ?.onFailure { _state.update { it.copy(error = trackingServiceController.startFailureMessage()) } }
 
     fun onLocationPermissionResult(granted: Boolean) {
         _state.update { it.copy(locationPermissionGranted = granted) }; _state.value.activity?.let(::startServiceWhenReady)
@@ -133,9 +133,7 @@ class TrackerViewModel @Inject constructor(
                         beaconSetup?.let { chatCoordinator.create(activity, it, viewModelScope, _state) }
                     }
                 }
-                .onFailure { error ->
-                    _state.update { it.copy(isLoading = false, error = error.message) }
-                }
+                .onFailure { _state.update { it.copy(isLoading = false, error = trackingServiceController.startFailureMessage()) } }
         }
     }
 
