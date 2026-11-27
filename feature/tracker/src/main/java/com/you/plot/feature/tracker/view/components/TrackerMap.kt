@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.domain.entity.WaypointProgress
+import com.you.plot.feature.tracker.R
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -57,8 +58,11 @@ fun TrackerMap(
             val marker = Marker(mapView).apply {
                 position = GeoPoint(wp.waypoint.position.latitude, wp.waypoint.position.longitude)
                 title = wp.waypoint.name
-                snippet =
-                    if (wp.isReached) "Reached" else "%.2f km away".format(wp.distRemaining)
+                snippet = if (wp.isReached) {
+                    context.getString(R.string.tracker_map_waypoint_reached)
+                } else {
+                    context.getString(R.string.tracker_map_waypoint_distance, wp.distRemaining)
+                }
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             }
             mapView.overlays.add(marker)
@@ -67,7 +71,7 @@ fun TrackerMap(
         currentLocation?.let { loc ->
             val marker = Marker(mapView).apply {
                 position = GeoPoint(loc.latitude, loc.longitude)
-                title = "You"
+                title = context.getString(R.string.tracker_map_current_location)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             }
             mapView.overlays.add(marker)

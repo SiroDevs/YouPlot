@@ -20,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.you.plot.feature.tracker.R
 import com.you.plot.core.domain.entity.WaypointProgress
 
 @Composable
@@ -48,7 +50,7 @@ fun FullScreenStopReminder(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Planned Stop",
+                stringResource(R.string.tracker_stop_reminder_title),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -59,7 +61,7 @@ fun FullScreenStopReminder(
                 textAlign = TextAlign.Center,
             )
             Text(
-                "You've reached a planned stop. Would you like to take a break?",
+                stringResource(R.string.tracker_stop_reminder_message),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -69,13 +71,13 @@ fun FullScreenStopReminder(
                     onClick = onIgnore,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Ignore", fontSize = 16.sp)
+                    Text(stringResource(R.string.tracker_stop_reminder_ignore), fontSize = 16.sp)
                 }
                 Button(
                     onClick = onStop,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Stop", fontSize = 16.sp)
+                    Text(stringResource(R.string.tracking_notification_stop), fontSize = 16.sp)
                 }
             }
         }

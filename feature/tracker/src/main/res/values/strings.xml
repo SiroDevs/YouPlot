@@ -4,6 +4,16 @@
     <string name="tracker_request_permissions">Allow tracking permissions</string>
     <string name="tracker_permission_title">Location and notification permissions</string>
     <string name="tracker_permission_message">YouPlot uses precise location to record your activity while tracking is active. The ongoing notification keeps tracking controls visible. Your location is shared with link holders only when you explicitly turn on Go Live.</string>
+    <string name="tracker_control_pause">Pause</string>
+    <string name="tracker_control_resume">Resume</string>
+    <string name="tracker_control_finish">Finish</string>
+    <string name="tracker_activity_complete">Activity complete! 🎉</string>
+    <string name="tracker_stop_reminder_title">Planned Stop</string>
+    <string name="tracker_stop_reminder_message">You\'ve reached a planned stop. Would you like to take a break?</string>
+    <string name="tracker_stop_reminder_ignore">Ignore</string>
+    <string name="tracker_map_current_location">You</string>
+    <string name="tracker_map_waypoint_reached">Reached</string>
+    <string name="tracker_map_waypoint_distance">%1$.2f km away</string>
     <string name="tracker_permission_continue">Continue</string>
     <string name="tracker_permission_not_now">Not now</string>
     <string name="tracker_location_services_title">Location services are off</string>

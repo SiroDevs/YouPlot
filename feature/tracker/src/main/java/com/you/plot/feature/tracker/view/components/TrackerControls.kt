@@ -22,8 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.ActivityStatus
+import com.you.plot.feature.tracker.R
 
 /** Pause/Resume/Finish controls plus a completion celebration card. */
 @Composable
@@ -41,7 +43,7 @@ fun TrackerControls(
             OutlinedButton(onClick = onPause, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Pause, null)
                 Spacer(Modifier.width(4.dp))
-                Text("Pause")
+                Text(stringResource(R.string.tracker_control_pause))
             }
             Button(
                 onClick = onFinish,
@@ -52,7 +54,7 @@ fun TrackerControls(
             ) {
                 Icon(Icons.Default.Stop, null)
                 Spacer(Modifier.width(4.dp))
-                Text("Finish")
+                Text(stringResource(R.string.tracker_control_finish))
             }
         }
 
@@ -63,10 +65,10 @@ fun TrackerControls(
             Button(onClick = onResume, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(4.dp))
-                Text("Resume")
+                Text(stringResource(R.string.tracker_control_resume))
             }
             OutlinedButton(onClick = onFinish, modifier = Modifier.weight(1f)) {
-                Text("Finish")
+                Text(stringResource(R.string.tracker_control_finish))
             }
         }
 
@@ -83,7 +85,7 @@ fun TrackerControls(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Activity complete! 🎉",
+                    stringResource(R.string.tracker_activity_complete),
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
