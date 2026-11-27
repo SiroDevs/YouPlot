@@ -87,6 +87,8 @@ fun TrackerActivePane(
             onFinish = onFinish,
         )
 
+        BatteryReliabilityGuide()
+
         BeaconSharingControls(
             beacon = beacon,
             isLoading = isBeaconActionLoading,

@@ -4,6 +4,14 @@
     <string name="tracking_notification_active">Activity in progress</string>
     <string name="tracking_notification_paused">Paused</string>
     <string name="tracking_notification_location_permission">Location permission is needed to continue tracking.</string>
+    <string name="tracking_reliability_title">Keep tracking reliable</string>
+    <string name="tracking_reliability_summary">Some phones limit background activity to save battery during long trips.</string>
+    <string name="tracking_reliability_open_guide">Review battery settings</string>
+    <string name="tracking_reliability_dialog_title">Background tracking</string>
+    <string name="tracking_reliability_dialog_message">Battery controls vary by phone. You can review battery optimization or YouPlot’s app settings. Some manufacturers also offer background activity or auto-start controls. Allowing more background activity may use more battery.</string>
+    <string name="tracking_reliability_battery_settings">Battery optimization settings</string>
+    <string name="tracking_reliability_app_info">YouPlot app settings</string>
+    <string name="tracking_reliability_done">Done</string>
     <string name="tracking_notification_stats">%1$.2f km · %2$.1f km/h · %3$s</string>
     <string name="tracking_notification_eta">ETA %1$s</string>
     <string name="tracking_notification_waypoint">Reached %1$s. Open YouPlot for stop options.</string>
