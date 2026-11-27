@@ -1,14 +1,22 @@
 package com.you.plot.app
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.database.AppDatabase
+import com.you.plot.core.database.model.ActivityEntity
+import com.you.plot.core.database.model.BeaconEntity
+import com.you.plot.core.database.model.PlanEntity
+import com.you.plot.core.database.model.RouteEntity
+import com.you.plot.core.database.model.TrackPointEntity
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.runBlocking
 
 // Verifies the beacon migrations preserve existing version-one user data.
 @RunWith(AndroidJUnit4::class)
@@ -61,6 +69,105 @@ class BeaconDatabaseMigrationTest {
         assertEquals(1L, countRows(migrated, "start_points"))
         migrated.close()
     }
+
+    // Verifies live points receive ordered sequences and honor the upload cutoff.
+    @Test
+    fun livePointSequencesRespectUploadCutoff() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val routeId = database.routeDao().insertRoute(
+            RouteEntity(
+                name = "Test route",
+                description = "",
+                sportType = SportType.RUNNING,
+                startLat = 0.0,
+                startLng = 0.0,
+                endLat = 0.0,
+                endLng = 0.0,
+                waypoints = "[]",
+                elevationPoints = "[]",
+                totalDist = 0.0,
+                elevationGain = 0.0,
+                elevationLoss = 0.0,
+                isRoundTrip = false,
+                createdAt = 1L,
+            ),
+        )
+        val planId = database.planDao().insertPlan(
+            PlanEntity(
+                routeId = routeId,
+                name = "Test plan",
+                description = "",
+                startDate = 1L,
+                numberOfDays = 1,
+                avgSpeed = 0.0,
+                avgDailyDist = 0.0,
+                createdAt = 1L,
+            ),
+        )
+        val activityId = database.activityDao().insertActivity(
+            ActivityEntity(
+                planId = planId,
+                routeId = routeId,
+                status = "IN_PROGRESS",
+                startedAt = 1L,
+                elapsedTime = 0L,
+                currentLat = null,
+                currentLng = null,
+                currentSpeed = 0.0,
+                distCovered = 0.0,
+                waypointProgress = "[]",
+                estimatedCompletion = null,
+            ),
+        )
+        database.beaconDao().upsert(
+            BeaconEntity(
+                activityId = activityId,
+                remoteId = "remote",
+                status = "live",
+                createdAtMillis = 1L,
+                expiresAtMillis = 100_000L,
+                updatedAtMillis = 1L,
+                lastUploadedSequence = 0L,
+                showSpeed = true,
+                delaySeconds = 60,
+                chatMode = "viewers",
+            ),
+        )
+
+        val trackPointDao = database.trackPointDao()
+        val firstBeaconSequence = trackPointDao.getNextBeaconSequence(activityId)
+        trackPointDao.insert(uploadPoint(activityId, firstBeaconSequence, 1_000L))
+        val secondBeaconSequence = trackPointDao.getNextBeaconSequence(activityId)
+        trackPointDao.insert(uploadPoint(activityId, secondBeaconSequence, 2_000L))
+
+        assertEquals(1L, firstBeaconSequence)
+        assertEquals(2L, secondBeaconSequence)
+        assertEquals(0, trackPointDao.getUploadBatch(activityId, 999L, 50).size)
+        assertEquals(1, trackPointDao.getUploadBatch(activityId, 1_000L, 1).size)
+        assertEquals(2, trackPointDao.getPendingUploadCount(activityId))
+
+        database.close()
+    }
+
+    // Builds an uploadable point with a chosen live sequence and recorded time.
+    private fun uploadPoint(activityId: Long, beaconSequence: Long, recordedAt: Long) =
+        TrackPointEntity(
+            activityId = activityId,
+            sequence = beaconSequence,
+            beaconActivityId = activityId,
+            beaconSequence = beaconSequence,
+            recordedAtMillis = recordedAt,
+            latitude = 0.0,
+            longitude = 0.0,
+            accuracyMeters = null,
+            speedMetersPerSecond = null,
+            bearingDegrees = null,
+            altitudeMeters = null,
+            batteryPercent = null,
+        )
 
     // Counts rows in a preserved legacy table.
     private fun countRows(database: SupportSQLiteDatabase, table: String): Long =
