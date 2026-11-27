@@ -1,4 +1,17 @@
 <resources>
+    <string name="dashboard_app_name">YouPlot</string>
+    <string name="dashboard_filter_all">All</string>
+    <string name="dashboard_filter_upcoming">Upcoming</string>
+    <string name="dashboard_filter_past">Past</string>
+    <string name="dashboard_empty_welcome">Welcome to YouPlot!</string>
+    <string name="dashboard_empty_description">Plot a route to get started with planning and tracking your outdoor activities.</string>
+    <string name="dashboard_empty_create_route">Plot Your First Route</string>
+    <string name="dashboard_fab_new_plan">New Plan</string>
+    <string name="dashboard_fab_plot_now">Plot Now</string>
+    <string name="dashboard_fab_close_menu">Close menu</string>
+    <string name="dashboard_fab_open_menu">Open menu</string>
+    <string name="dashboard_plan_completed_date">Completed %1$s</string>
+    <string name="dashboard_plan_starts_date">Starts %1$s</string>
     <string name="dashboard_start_points">Start points</string>
     <string name="dashboard_more_options">More options</string>
     <string name="dashboard_settings">Settings</string>
@@ -30,4 +43,8 @@
     <string name="dashboard_beacon_action_failed">Couldn’t update this beacon. Check your connection and try again.</string>
     <string name="dashboard_cancel">Cancel</string>
     <string name="dashboard_dismiss">Dismiss</string>
+    <plurals name="dashboard_plan_day_summary">
+        <item quantity="one">%1$d day · %2$.1f km/day</item>
+        <item quantity="other">%1$d days · %2$.1f km/day</item>
+    </plurals>
 </resources>

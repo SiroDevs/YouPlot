@@ -30,10 +30,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.domain.entity.ActivityPlan
+import com.you.plot.feature.dashboard.R
 import com.you.plot.feature.dashboard.dashboard.utils.PlanFilter
-import com.you.plot.feature.dashboard.view.screen.dateFmt
+import java.text.DateFormat
 import java.util.Date
 
 @Composable
@@ -46,7 +49,7 @@ fun PlanFilterRow(selected: PlanFilter, onSelect: (PlanFilter) -> Unit) {
             FilterChip(
                 selected = selected == filter,
                 onClick = { onSelect(filter) },
-                label = { Text(filter.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                label = { Text(stringResource(filter.labelResource())) },
                 leadingIcon = {
                     Icon(
                         when (filter) {
@@ -120,13 +123,20 @@ fun DashboardPlanItem(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "${plan.numberOfDays} day${if (plan.numberOfDays > 1) "s" else ""} · ${"%.1f".format(plan.avgDailyDist)} km/day",
+                    pluralStringResource(
+                        R.plurals.dashboard_plan_day_summary,
+                        plan.numberOfDays,
+                        plan.numberOfDays,
+                        plan.avgDailyDist,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    if (isPast) "Completed ${dateFmt.format(Date(plan.startDate))}"
-                    else "Starts ${dateFmt.format(Date(plan.startDate))}",
+                    stringResource(
+                        if (isPast) R.string.dashboard_plan_completed_date else R.string.dashboard_plan_starts_date,
+                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(plan.startDate)),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -141,4 +151,10 @@ fun DashboardPlanItem(
 //            }
         }
     }
+}
+
+private fun PlanFilter.labelResource(): Int = when (this) {
+    PlanFilter.ALL -> R.string.dashboard_filter_all
+    PlanFilter.UPCOMING -> R.string.dashboard_filter_upcoming
+    PlanFilter.PAST -> R.string.dashboard_filter_past
 }

@@ -69,7 +69,7 @@ fun DashboardContent(
     Scaffold(
         topBar = {
             AppTopBar(
-                title = "YouPlot",
+                title = stringResource(R.string.dashboard_app_name),
                 actions = {
                     IconButton(onClick = onStartPoints) {
                         Icon(Icons.Outlined.PinDrop, contentDescription = stringResource(R.string.dashboard_start_points))

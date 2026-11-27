@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.you.plot.feature.dashboard.R
 
 @Composable
 fun DashboardFab(
@@ -50,7 +52,7 @@ fun DashboardFab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MiniFabWithLabel(
-                    label = "New Plan",
+                    label = stringResource(R.string.dashboard_fab_new_plan),
                     icon = Icons.Default.Event,
                     onClick = {
                         onExpandedChange(false)
@@ -58,7 +60,7 @@ fun DashboardFab(
                     },
                 )
                 MiniFabWithLabel(
-                    label = "Plot Now",
+                    label = stringResource(R.string.dashboard_fab_plot_now),
                     icon = Icons.Default.Map,
                     onClick = {
                         onExpandedChange(false)
@@ -77,7 +79,9 @@ fun DashboardFab(
             )
             Icon(
                 Icons.Default.Add,
-                contentDescription = if (expanded) "Close menu" else "Open menu",
+                contentDescription = stringResource(
+                    if (expanded) R.string.dashboard_fab_close_menu else R.string.dashboard_fab_open_menu,
+                ),
                 modifier = Modifier.rotate(rotation),
             )
         }

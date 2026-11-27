@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.you.plot.feature.dashboard.R
 
 @Composable
 fun DashboardSectionHeader(
@@ -78,12 +80,12 @@ fun EmptyDashboard(modifier: Modifier = Modifier, onGetStarted: () -> Unit) {
                 }
             }
             Text(
-                "Welcome to YouPlot!",
+                stringResource(R.string.dashboard_empty_welcome),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "Plot a route to get started with planning and tracking your outdoor activities.",
+                stringResource(R.string.dashboard_empty_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -95,7 +97,7 @@ fun EmptyDashboard(modifier: Modifier = Modifier, onGetStarted: () -> Unit) {
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Plot Your First Route")
+                Text(stringResource(R.string.dashboard_empty_create_route))
             }
         }
     }
