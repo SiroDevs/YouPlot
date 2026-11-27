@@ -11,7 +11,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 // Flushes beacon points in the foreground while WorkManager preserves offline recovery.
@@ -32,8 +34,15 @@ class BeaconPublisher @Inject constructor(
                 .collectLatest { beacon ->
                     if (beacon?.status != LIVE_STATUS) return@collectLatest
                     var retryDelayMs = INITIAL_RETRY_DELAY_MS
+                    var currentCadenceMs = cadenceMs.value
                     while (true) {
-                        delay(cadenceMs.value)
+                        val updatedCadence = withTimeoutOrNull(currentCadenceMs) {
+                            cadenceMs.first { it != currentCadenceMs }
+                        }
+                        if (updatedCadence != null) {
+                            currentCadenceMs = updatedCadence
+                            continue
+                        }
                         try {
                             flushBeaconPoints(activityId)
                             retryDelayMs = INITIAL_RETRY_DELAY_MS
