@@ -6,6 +6,7 @@ import android.os.IBinder
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.utils.NotifConstants
+import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.domain.repos.LocationRepo
 import com.you.plot.core.domain.usecase.tracker.CompleteActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
@@ -26,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
-
 @AndroidEntryPoint
 class TrackingService : Service() {
 
@@ -38,12 +38,13 @@ class TrackingService : Service() {
     @Inject lateinit var recordTrackPointUseCase: RecordTrackPointUseCase
     @Inject lateinit var completeActivityUseCase: CompleteActivityUseCase
     @Inject lateinit var waypointController: TrackingWaypointController
+    @Inject lateinit var beaconDao: BeaconDao
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val autoPauseDetector = AutoPauseDetector()
     private val geoFixFilter = GeoFixFilter()
     private val activityMutex = Mutex()
-    private val notifications by lazy { TrackingNotificationFactory(this) }
+    private val notifications by lazy { TrackingNotificationFactory(this, beaconDao) }
     private var trackingJob: Job? = null
     private var currentActivityId: Long? = null
 
@@ -89,7 +90,11 @@ class TrackingService : Service() {
             when {
                 activity == null -> stopService()
                 activity.status == ActivityStatus.IN_PROGRESS -> startTracking(activity.id)
-                else -> notifications.show(getString(R.string.tracking_notification_paused))
+                else -> {
+                    currentActivityId = activity.id
+                    notifications.observeBeacon(activity.id, serviceScope)
+                    notifications.show(getString(R.string.tracking_notification_paused))
+                }
             }
         }
     }
@@ -97,6 +102,7 @@ class TrackingService : Service() {
     private fun startTracking(activityId: Long) {
         trackingJob?.cancel()
         currentActivityId = activityId
+        notifications.observeBeacon(activityId, serviceScope)
         geoFixFilter.reset()
         trackingJob = serviceScope.launch {
             val activity = getActiveActivityUseCase()
@@ -164,7 +170,6 @@ class TrackingService : Service() {
             }
         }
     }
-
     private fun ignoreStop() {
         serviceScope.launch {
             activityMutex.withLock {
@@ -172,7 +177,6 @@ class TrackingService : Service() {
             }
         }
     }
-
     private fun handlePause() {
         trackingJob?.cancel()
         autoPauseDetector.reset()
@@ -186,7 +190,6 @@ class TrackingService : Service() {
             else notifications.show(getString(R.string.tracking_notification_paused))
         }
     }
-
     private fun handleResume() {
         serviceScope.launch {
             val activity = activityMutex.withLock {
@@ -195,7 +198,6 @@ class TrackingService : Service() {
             if (activity == null) stopService() else startTracking(activity.id)
         }
     }
-
     private fun stopTracking() {
         trackingJob?.cancel()
         serviceScope.launch {
@@ -205,14 +207,12 @@ class TrackingService : Service() {
             stopService()
         }
     }
-
     private fun stopService() {
+        notifications.stopObservingBeacon()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
-
     override fun onBind(intent: Intent?): IBinder? = null
-
     override fun onDestroy() {
         serviceScope.cancel()
         super.onDestroy()

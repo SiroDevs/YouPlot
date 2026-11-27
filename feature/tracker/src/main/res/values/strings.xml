@@ -10,6 +10,11 @@
     <string name="tracking_notification_pause">Pause</string>
     <string name="tracking_notification_resume">Resume</string>
     <string name="tracking_notification_stop">Stop</string>
+    <string name="tracking_notification_beacon_live">Live sharing is on</string>
+    <string name="tracking_notification_beacon_paused">Live sharing is paused</string>
+    <string name="tracking_notification_beacon_ended">Live sharing ended</string>
+    <string name="tracking_notification_share_beacon">Share link</string>
+    <string name="tracking_notification_stop_beacon">Stop sharing</string>
     <string name="tracker_activity_title">Activity</string>
     <string name="tracker_error_title">Error</string>
     <string name="tracker_ok">OK</string>
