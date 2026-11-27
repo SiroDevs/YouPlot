@@ -55,4 +55,11 @@ interface TrackPointDao {
     // Removes breadcrumbs belonging to an activity.
     @Query("DELETE FROM track_points WHERE activityId = :activityId")
     suspend fun deleteForActivity(activityId: Long)
+
+    // Clears beacon upload associations without erasing the recorded activity route.
+    @Query(
+        "UPDATE track_points SET beaconActivityId = NULL, beaconSequence = NULL, uploadedAtMillis = NULL " +
+            "WHERE beaconActivityId = :activityId",
+    )
+    suspend fun clearBeaconAssociation(activityId: Long)
 }

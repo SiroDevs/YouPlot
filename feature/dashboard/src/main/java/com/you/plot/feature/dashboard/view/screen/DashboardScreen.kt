@@ -49,5 +49,8 @@ fun DashboardScreen(
         onStartPoints = onStartPoints,
         onTrashBin = onTrashBin,
         onWatchBeacon = onWatchBeacon,
+        onStopBeacon = viewModel::stopBeacon,
+        onDeleteBeacon = viewModel::deleteBeacon,
+        onDismissBeaconError = viewModel::clearBeaconActionError,
     )
 }

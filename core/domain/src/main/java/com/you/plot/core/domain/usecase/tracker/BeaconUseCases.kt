@@ -2,6 +2,7 @@ package com.you.plot.core.domain.usecase.tracker
 
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
@@ -45,6 +46,14 @@ class ObserveBeaconStateUseCase @Inject constructor(
         beaconLifecycleRepo.observeState(activityId)
 }
 
+// Observes all locally stored beacon links and their activity summaries.
+class ObserveBeaconDashboardUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Emits current and past beacon rows for the dashboard.
+    operator fun invoke(): Flow<List<BeaconDashboardItem>> = beaconLifecycleRepo.observeDashboard()
+}
+
 // Updates a running beacon's visibility state and statistics.
 class SetBeaconStateUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
@@ -64,6 +73,14 @@ class EndBeaconUseCase @Inject constructor(
     // Ends remote sharing while keeping stored credentials for recovery.
     suspend operator fun invoke(activityId: Long, retentionHours: Int = 24) =
         beaconLifecycleRepo.end(activityId, retentionHours)
+}
+
+// Deletes a beacon link and its local owner credentials and breadcrumb queue.
+class DeleteBeaconUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Revokes the remote link before clearing local beacon data.
+    suspend operator fun invoke(activityId: Long) = beaconLifecycleRepo.delete(activityId)
 }
 
 // Uploads all currently eligible points for one beacon.

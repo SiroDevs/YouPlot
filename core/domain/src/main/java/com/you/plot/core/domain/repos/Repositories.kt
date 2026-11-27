@@ -5,6 +5,7 @@ import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.BeaconCreateRequest
+import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconChatMessage
@@ -80,8 +81,10 @@ interface BeaconLifecycleRepo {
     suspend fun getCredentials(activityId: Long): BeaconCredentials?
     suspend fun resetLink(activityId: Long): BeaconCredentials
     fun observeState(activityId: Long): Flow<BeaconLocalState?>
+    fun observeDashboard(): Flow<List<BeaconDashboardItem>>
     suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(activityId: Long, retentionHours: Int)
+    suspend fun delete(activityId: Long)
 }
 
 // Calls the authenticated beacon Edge Functions.

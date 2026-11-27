@@ -12,4 +12,22 @@
     <string name="dashboard_no_upcoming_plans">No upcoming plans</string>
     <string name="dashboard_no_past_plans">No past plans</string>
     <string name="dashboard_no_plans">No plans yet — create one from a route</string>
+    <string name="dashboard_beacons_live">Currently live</string>
+    <string name="dashboard_beacons_past">Past beacons</string>
+    <string name="dashboard_beacon_title">Live beacon</string>
+    <string name="dashboard_beacon_date_status">%1$s · %2$s</string>
+    <string name="dashboard_beacon_status_live">Live</string>
+    <string name="dashboard_beacon_status_paused">Paused</string>
+    <string name="dashboard_beacon_status_ended">Ended</string>
+    <string name="dashboard_beacon_expired">Expired</string>
+    <string name="dashboard_beacon_link_unavailable">Share link unavailable on this device</string>
+    <string name="dashboard_beacon_copy">Copy link</string>
+    <string name="dashboard_beacon_copied">Link copied</string>
+    <string name="dashboard_beacon_stop_sharing">Stop sharing</string>
+    <string name="dashboard_beacon_delete">Delete</string>
+    <string name="dashboard_beacon_delete_title">Delete this beacon?</string>
+    <string name="dashboard_beacon_delete_message">This revokes the share link and removes its local upload state. Your recorded activity stays saved on this device.</string>
+    <string name="dashboard_beacon_action_failed">Couldn’t update this beacon. Check your connection and try again.</string>
+    <string name="dashboard_cancel">Cancel</string>
+    <string name="dashboard_dismiss">Dismiss</string>
 </resources>

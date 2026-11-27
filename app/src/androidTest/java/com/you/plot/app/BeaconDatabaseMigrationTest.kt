@@ -17,6 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 
 // Verifies the beacon migrations preserve existing version-one user data.
 @RunWith(AndroidJUnit4::class)
@@ -136,6 +137,13 @@ class BeaconDatabaseMigrationTest {
                 chatMode = "viewers",
             ),
         )
+        val dashboardRows = database.beaconDao().observeDashboardRows().first()
+        assertEquals(1, dashboardRows.size)
+        assertEquals(activityId, dashboardRows.single().activityId)
+        assertEquals(planId, dashboardRows.single().planId)
+        assertEquals(routeId, dashboardRows.single().routeId)
+        assertEquals("IN_PROGRESS", dashboardRows.single().activityStatus)
+        assertEquals("live", dashboardRows.single().beaconStatus)
 
         val trackPointDao = database.trackPointDao()
         for (expectedSequence in 1L..51L) {
@@ -148,6 +156,10 @@ class BeaconDatabaseMigrationTest {
         assertEquals(1, trackPointDao.getUploadBatch(activityId, 1_000L, 1).size)
         assertEquals(50, trackPointDao.getUploadBatch(activityId, Long.MAX_VALUE, 50).size)
         assertEquals(51, trackPointDao.getPendingUploadCount(activityId))
+        trackPointDao.clearBeaconAssociation(activityId)
+        assertEquals(0, trackPointDao.getPendingUploadCount(activityId))
+        assertEquals(51, countActivityPoints(database, activityId))
+        assertEquals(1L, trackPointDao.getNextBeaconSequence(activityId))
 
         database.close()
     }
@@ -175,6 +187,12 @@ class BeaconDatabaseMigrationTest {
             cursor.moveToFirst()
             cursor.getLong(0)
         }
+
+    // Confirms deleting beacon state keeps the owner's activity breadcrumb history.
+    private fun countActivityPoints(database: AppDatabase, activityId: Long): Int =
+        database.openHelper.readableDatabase
+            .query("SELECT COUNT(*) FROM track_points WHERE activityId = $activityId")
+            .use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
 
     private companion object {
         const val TEST_DATABASE_NAME = "beacon-migration-test"

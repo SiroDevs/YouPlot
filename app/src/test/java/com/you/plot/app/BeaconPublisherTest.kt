@@ -2,6 +2,7 @@ package com.you.plot.app
 
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.database.daos.BeaconDao
+import com.you.plot.core.database.model.BeaconDashboardRow
 import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.core.domain.repos.BeaconFlushResult
 import com.you.plot.core.domain.repos.BeaconUploadRepo
@@ -69,6 +70,9 @@ class BeaconPublisherTest {
 
     // Supplies a live beacon row and no-op persistence for publisher tests.
     private class LiveBeaconDao : BeaconDao {
+        // Keeps unused dashboard observation empty in this test fake.
+        override fun observeDashboardRows(): Flow<List<BeaconDashboardRow>> = flowOf(emptyList())
+
         // Provides a live row for the publisher's lifecycle observation.
         override fun observeByActivityId(activityId: Long): Flow<BeaconEntity?> = flowOf(
             BeaconEntity(

@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.PinDrop
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +39,8 @@ import com.you.plot.feature.dashboard.view.components.DashboardSectionHeader
 import com.you.plot.feature.dashboard.view.components.EmptyDashboard
 import com.you.plot.feature.dashboard.view.components.PlanFilterRow
 import com.you.plot.feature.dashboard.view.components.RecentRoutesRow
+import com.you.plot.feature.dashboard.view.components.DashboardBeaconSection
+import com.you.plot.feature.dashboard.view.components.DashboardLoadingSkeleton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,10 +60,12 @@ fun DashboardContent(
     onStartPoints: () -> Unit = {},
     onTrashBin: () -> Unit = {},
     onWatchBeacon: () -> Unit = {},
+    onStopBeacon: (Long) -> Unit = {},
+    onDeleteBeacon: (Long) -> Unit = {},
+    onDismissBeaconError: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             AppTopBar(
@@ -117,11 +120,7 @@ fun DashboardContent(
     ) { padding ->
 
         if (state.isLoading) {
-            Box(Modifier
-                .fillMaxSize()
-                .padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            DashboardLoadingSkeleton(Modifier.fillMaxSize().padding(padding))
             return@Scaffold
         }
 
@@ -141,6 +140,19 @@ fun DashboardContent(
                 .padding(padding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (state.beacons.isNotEmpty()) {
+                item {
+                    DashboardBeaconSection(
+                        items = state.beacons,
+                        routesById = state.routesById,
+                        actionActivityId = state.beaconActionActivityId,
+                        actionFailed = state.beaconActionFailed,
+                        onStop = onStopBeacon,
+                        onDelete = onDeleteBeacon,
+                        onDismissError = onDismissBeaconError,
+                    )
+                }
+            }
             if (state.recentRoutes.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(8.dp))

@@ -6,11 +6,22 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.you.plot.core.database.model.BeaconEntity
+import com.you.plot.core.database.model.BeaconDashboardRow
 import kotlinx.coroutines.flow.Flow
 
 // Reads and writes non-secret beacon state.
 @Dao
 interface BeaconDao {
+    // Observes local beacons joined with their activity and route identifiers.
+    @Query(
+        "SELECT b.activityId AS activityId, a.planId AS planId, a.routeId AS routeId, " +
+            "a.status AS activityStatus, a.startedAt AS startedAtMillis, " +
+            "b.status AS beaconStatus, b.createdAtMillis AS createdAtMillis, " +
+            "b.expiresAtMillis AS expiresAtMillis FROM beacons b " +
+            "INNER JOIN activitys a ON a.id = b.activityId ORDER BY b.updatedAtMillis DESC",
+    )
+    fun observeDashboardRows(): Flow<List<BeaconDashboardRow>>
+
     // Looks up the beacon attached to an activity.
     @Query("SELECT * FROM beacons WHERE activityId = :activityId")
     suspend fun getByActivityId(activityId: Long): BeaconEntity?

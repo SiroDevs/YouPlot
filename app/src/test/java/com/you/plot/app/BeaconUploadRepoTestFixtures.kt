@@ -2,6 +2,7 @@ package com.you.plot.app
 
 import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.database.daos.TrackPointDao
+import com.you.plot.core.database.model.BeaconDashboardRow
 import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.core.database.model.TrackPointEntity
 import com.you.plot.core.domain.entity.BeaconChatMode
@@ -59,6 +60,9 @@ internal fun testTrackPoint(sequence: Long, recordedAtMillis: Long) = TrackPoint
 
 // Supplies beacon state and records acknowledgements for upload tests.
 internal class FakeBeaconDao(var beacon: BeaconEntity?) : BeaconDao {
+    // Keeps unused dashboard observation empty in this test fake.
+    override fun observeDashboardRows(): Flow<List<BeaconDashboardRow>> = flowOf(emptyList())
+
     // Returns the requested beacon row.
     override suspend fun getByActivityId(activityId: Long) = beacon
 
@@ -138,6 +142,19 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
     // Removes all activity points from the test queue.
     override suspend fun deleteForActivity(activityId: Long) {
         points.removeAll { it.activityId == activityId }
+    }
+
+    // Clears beacon upload metadata while retaining activity breadcrumbs.
+    override suspend fun clearBeaconAssociation(activityId: Long) {
+        points.indices.forEach { index ->
+            if (points[index].beaconActivityId == activityId) {
+                points[index] = points[index].copy(
+                    beaconActivityId = null,
+                    beaconSequence = null,
+                    uploadedAtMillis = null,
+                )
+            }
+        }
     }
 }
 
