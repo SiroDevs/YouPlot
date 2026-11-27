@@ -26,6 +26,13 @@ data class BeaconCredentials(
     val expiresAtMillis: Long,
 )
 
+// Describes local beacon options that are safe to show in the tracking UI.
+data class BeaconLocalState(
+    val status: String,
+    val showSpeed: Boolean,
+    val delaySeconds: Int,
+)
+
 // Carries safe activity statistics exposed to beacon viewers.
 data class BeaconStats(
     val distanceKm: Double,

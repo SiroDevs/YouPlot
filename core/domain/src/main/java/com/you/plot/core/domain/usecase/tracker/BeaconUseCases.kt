@@ -6,6 +6,7 @@ import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
 import com.you.plot.core.domain.repos.BeaconUploadRepo
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 // Creates a remote beacon and stores its credentials locally.
@@ -15,6 +16,24 @@ class CreateBeaconUseCase @Inject constructor(
     // Returns the link details needed by the owner share flow.
     suspend operator fun invoke(activityId: Long, request: BeaconCreateRequest): BeaconCredentials =
         beaconLifecycleRepo.create(activityId, request)
+}
+
+// Loads the encrypted share-link credentials for a locally known beacon.
+class GetBeaconCredentialsUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Returns the activity's current capability credentials when available.
+    suspend operator fun invoke(activityId: Long): BeaconCredentials? =
+        beaconLifecycleRepo.getCredentials(activityId)
+}
+
+// Observes non-secret beacon state persisted in Room.
+class ObserveBeaconStateUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Emits state changes for the selected activity.
+    operator fun invoke(activityId: Long): Flow<com.you.plot.core.domain.entity.BeaconLocalState?> =
+        beaconLifecycleRepo.observeState(activityId)
 }
 
 // Updates a running beacon's visibility state and statistics.

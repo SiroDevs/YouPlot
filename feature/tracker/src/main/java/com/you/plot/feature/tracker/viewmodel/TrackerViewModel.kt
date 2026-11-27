@@ -8,16 +8,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.domain.entity.ActivityActivity
+import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.WaypointProgress
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.ObserveActivityUseCase
 import com.you.plot.core.domain.usecase.tracker.StartActivityUseCase
 import com.you.plot.feature.tracker.service.TrackingService
+import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.utils.TrackerUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,12 +37,14 @@ class TrackerViewModel @Inject constructor(
     private val getActiveActivityUseCase: GetActiveActivityUseCase,
     private val observeActivityUseCase: ObserveActivityUseCase,
     private val activityRepo: ActivityRepo,
+    private val beaconController: TrackerBeaconController,
 ) : ViewModel() {
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
     private val _state = MutableStateFlow(TrackerUiState())
     val state: StateFlow<TrackerUiState> = _state.asStateFlow()
 
     private var activityJob: Job? = null
+    private var beaconJob: Job? = null
     private var dismissedStopWaypointId: Long? = null
 
     init {
@@ -60,6 +65,12 @@ class TrackerViewModel @Inject constructor(
 
     private fun observeActivity(id: Long) {
         activityJob?.cancel()
+        beaconJob?.cancel()
+        beaconJob = viewModelScope.launch {
+            beaconController.observe(id).collect { beacon ->
+                _state.update { currentState -> currentState.copy(beacon = beacon) }
+            }
+        }
         activityJob = viewModelScope.launch {
             observeActivityUseCase(id).collect { activity ->
                 val visibleActivity = activity?.takeUnless { it.status == ActivityStatus.COMPLETED }
@@ -156,10 +167,45 @@ class TrackerViewModel @Inject constructor(
 
     fun completeActivity() = sendServiceAction(TrackingService.ACTION_STOP)
 
+    // Creates a link and starts sharing with the selected device-side delay.
+    fun createBeacon(alias: String, delaySeconds: Int, showSpeed: Boolean) {
+        val activity = _state.value.activity ?: return
+        runBeaconAction { beaconController.create(activity, alias, delaySeconds, showSpeed) }
+    }
+
+    // Pauses or resumes viewer updates for the active activity.
+    fun setBeaconState(status: BeaconPublishStatus) {
+        val activity = _state.value.activity ?: return
+        runBeaconAction { beaconController.setState(activity, status) }
+    }
+
+    // Ends link sharing for the active activity.
+    fun endBeacon() {
+        val activityId = _state.value.activity?.id ?: return
+        runBeaconAction { beaconController.end(activityId) }
+    }
+
+    // Runs a beacon request and reports a localized failure without exposing response data.
+    private fun runBeaconAction(action: suspend () -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(isBeaconActionLoading = true, error = null) }
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(error = context.getString(R.string.beacon_action_failed)) }
+            } finally {
+                _state.update { it.copy(isBeaconActionLoading = false) }
+            }
+        }
+    }
+
     fun clearError() = _state.update { it.copy(error = null) }
 
     override fun onCleared() {
         super.onCleared()
         activityJob?.cancel()
+        beaconJob?.cancel()
     }
 }

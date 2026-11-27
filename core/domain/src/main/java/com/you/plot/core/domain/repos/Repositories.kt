@@ -6,6 +6,7 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.entity.BeaconUploadPoint
@@ -71,6 +72,7 @@ interface TrackPointRepo {
 interface BeaconLifecycleRepo {
     suspend fun create(activityId: Long, request: BeaconCreateRequest): BeaconCredentials
     suspend fun getCredentials(activityId: Long): BeaconCredentials?
+    fun observeState(activityId: Long): Flow<BeaconLocalState?>
     suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(activityId: Long, retentionHours: Int)
 }

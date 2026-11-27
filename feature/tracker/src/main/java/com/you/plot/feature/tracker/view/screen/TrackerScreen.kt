@@ -2,6 +2,7 @@ package com.you.plot.feature.tracker.view.screen
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.location.LocationManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,9 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.ui.action.AppTopBar
 import com.you.plot.feature.tracker.utils.vibrate
+import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.view.components.FullScreenStopReminder
 import com.you.plot.feature.tracker.view.components.TrackerActivePane
 import com.you.plot.feature.tracker.view.components.TrackerPermissionDialogs
@@ -68,10 +71,12 @@ fun TrackerScreen(
     state.error?.let {
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
-            title = { Text("Error") },
+            title = { Text(stringResource(R.string.tracker_error_title)) },
             text = { Text(it) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearError() }) { Text("OK") }
+                TextButton(onClick = { viewModel.clearError() }) {
+                    Text(stringResource(R.string.tracker_ok))
+                }
             },
         )
     }
@@ -91,7 +96,12 @@ fun TrackerScreen(
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = 160.dp,
-        topBar = { AppTopBar(title = "Activity", onNavIconClick = onBack) },
+        topBar = {
+            AppTopBar(
+                title = stringResource(R.string.tracker_activity_title),
+                onNavIconClick = onBack,
+            )
+        },
         sheetContent = {
             WaypointBottomSheet(
                 waypoints = state.activity?.waypointProgress ?: emptyList(),
@@ -124,11 +134,30 @@ fun TrackerScreen(
                 onPause = viewModel::pauseActivity,
                 onResume = viewModel::resumeActivity,
                 onFinish = viewModel::completeActivity,
+                beacon = state.beacon,
+                isBeaconActionLoading = state.isBeaconActionLoading,
+                onCreateBeacon = viewModel::createBeacon,
+                onSetBeaconState = viewModel::setBeaconState,
+                onEndBeacon = viewModel::endBeacon,
+                onShareBeacon = { shareUrl ->
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = SHARE_CONTENT_TYPE
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            context.getString(R.string.beacon_share_message, shareUrl),
+                        )
+                    }
+                    context.startActivity(
+                        Intent.createChooser(shareIntent, context.getString(R.string.beacon_share_chooser)),
+                    )
+                },
                 modifier = Modifier.padding(padding),
             )
         }
     }
 }
+
+private const val SHARE_CONTENT_TYPE = "text/plain"
 
 private fun Context.isLocationOn(): Boolean {
     val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager

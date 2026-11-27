@@ -4,12 +4,15 @@ import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
 import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import com.you.plot.core.domain.repos.BeaconTokenStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,6 +48,18 @@ class BeaconLifecycleRepoImpl @Inject constructor(
 
     // Retrieves the stored share link and publish token for an activity.
     override suspend fun getCredentials(activityId: Long): BeaconCredentials? = tokenStore.get(activityId)
+
+    // Observes non-secret local beacon state for the active tracking screen.
+    override fun observeState(activityId: Long): Flow<BeaconLocalState?> =
+        beaconDao.observeByActivityId(activityId).map { beacon ->
+            beacon?.let {
+                BeaconLocalState(
+                    status = it.status,
+                    showSpeed = it.showSpeed,
+                    delaySeconds = it.delaySeconds,
+                )
+            }
+        }
 
     // Updates the remote beacon and its matching Room state.
     override suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?) {
