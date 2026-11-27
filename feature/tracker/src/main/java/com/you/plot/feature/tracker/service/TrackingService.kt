@@ -160,7 +160,7 @@ class TrackingService : Service() {
     private fun acknowledgeStop() {
         serviceScope.launch {
             activityMutex.withLock {
-                getActiveActivityUseCase()?.let(waypointController::acknowledge)
+                getActiveActivityUseCase()?.let { waypointController.acknowledge(it) }
             }
         }
     }
@@ -168,7 +168,7 @@ class TrackingService : Service() {
     private fun ignoreStop() {
         serviceScope.launch {
             activityMutex.withLock {
-                getActiveActivityUseCase()?.let(waypointController::ignore)
+                getActiveActivityUseCase()?.let { waypointController.ignore(it) }
             }
         }
     }

@@ -33,7 +33,7 @@ internal object SentryLocationScrubber {
             user.geo = null
         }
         event.setTags(redactMap(event.tags.orEmpty()).mapValues { it.value.toString() })
-        event.setExtras(redactMap(event.extras))
+        event.setExtras(redactMap(event.extras.orEmpty()))
         scrubContexts(event)
         return event
     }
