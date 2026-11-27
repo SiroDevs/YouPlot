@@ -1,0 +1,72 @@
+package com.you.plot.app
+
+import com.you.plot.core.data.impls.BeaconUploadRepoImpl
+import com.you.plot.core.data.network.BeaconApiException
+import com.you.plot.core.domain.repos.BeaconFlushResult
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+// Covers delayed point eligibility, bounded upload batches, and retryable failures.
+class BeaconUploadRepoImplTest {
+    // Drains 51 eligible points in batches capped at 50 and acknowledges each batch.
+    @Test
+    fun flushDrainsPendingPointsInBoundedBatches() = runBlocking {
+        val trackPoints = FakeTrackPointDao((1L..51L).map { testTrackPoint(it, 1L) }.toMutableList())
+        val remoteApi = RecordingBeaconRemoteApi()
+        val beaconDao = FakeBeaconDao(testLiveBeacon(showSpeed = false))
+        val repo = BeaconUploadRepoImpl(
+            beaconDao,
+            trackPoints,
+            FakeBeaconTokenStore(testCredentials()),
+            remoteApi,
+        )
+
+        assertEquals(BeaconFlushResult.DRAINED, repo.flush(TEST_ACTIVITY_ID))
+        assertEquals(listOf(50, 1), remoteApi.batches.map { it.size })
+        assertEquals((1L..51L).toList(), remoteApi.batches.flatten().map { it.sequence })
+        assertEquals(51L, beaconDao.beacon?.lastUploadedSequence)
+        assertEquals(0, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+        assertNull(remoteApi.batches.flatten().first().speedMetersPerSecond)
+    }
+
+    // Keeps points local until the configured privacy delay expires.
+    @Test
+    fun flushWaitsWhenPrivacyDelayHoldsPendingPoints() = runBlocking {
+        val trackPoints = FakeTrackPointDao(mutableListOf(testTrackPoint(1L, System.currentTimeMillis())))
+        val remoteApi = RecordingBeaconRemoteApi()
+        val repo = BeaconUploadRepoImpl(
+            FakeBeaconDao(testLiveBeacon(delaySeconds = 60)),
+            trackPoints,
+            FakeBeaconTokenStore(testCredentials()),
+            remoteApi,
+        )
+
+        assertEquals(BeaconFlushResult.WAITING_FOR_DELAY, repo.flush(TEST_ACTIVITY_ID))
+        assertEquals(0, remoteApi.batches.size)
+        assertEquals(1, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+    }
+
+    // Leaves a batch unacknowledged when the server requests a retry.
+    @Test
+    fun flushPropagatesRateLimitWithoutAcknowledgingPoints() = runBlocking {
+        val trackPoints = FakeTrackPointDao(mutableListOf(testTrackPoint(1L, 1L)))
+        val remoteApi = RecordingBeaconRemoteApi().apply {
+            failure = BeaconApiException(429, "rate-limited")
+        }
+        val repo = BeaconUploadRepoImpl(
+            FakeBeaconDao(testLiveBeacon()),
+            trackPoints,
+            FakeBeaconTokenStore(testCredentials()),
+            remoteApi,
+        )
+
+        val thrown = runCatching { repo.flush(TEST_ACTIVITY_ID) }.exceptionOrNull()
+
+        assertSame(remoteApi.failure, thrown)
+        assertEquals(1, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+        assertNull(trackPoints.points.single().uploadedAtMillis)
+    }
+}

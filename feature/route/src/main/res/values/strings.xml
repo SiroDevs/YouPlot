@@ -1,0 +1,3 @@
+<resources>
+    <string name="route_profile_warning">Suggested routes use the current driving profile. Check that each route suits your activity before following it.</string>
+</resources>

@@ -14,14 +14,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.ElevationPoint
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.entity.RouteCandidate
 import com.you.plot.core.designsystem.theme.AppTheme
-import com.you.plot.feature.route.plotter.utils.PlotterUiState
 import com.you.plot.core.ui.maps.ElevationProfile
+import com.you.plot.feature.route.R
+import com.you.plot.feature.route.plotter.utils.PlotterUiState
 import com.you.plot.feature.route.plotter.view.components.RouteCandidateCard
 import com.you.plot.feature.route.plotter.viewmodel.PlotterViewModel
 
@@ -51,6 +53,14 @@ private fun PlotterStage4Content(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "top_spacer") { Spacer(Modifier.height(4.dp)) }
+            item(key = "profile_warning") {
+                Text(
+                    stringResource(R.string.route_profile_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
 
             itemsIndexed(state.routeCandidates, key = { _, c -> "candidate_${c.id}" }) { _, candidate ->
                 RouteCandidateCard(
