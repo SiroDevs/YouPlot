@@ -1,0 +1,19 @@
+<resources>
+    <string name="start_point_notice">Notice</string>
+    <string name="start_point_ok">OK</string>
+    <string name="start_point_new_title">New Start Point</string>
+    <string name="start_point_edit_title">Edit Start Point</string>
+    <string name="start_point_saving">Saving…</string>
+    <string name="start_point_save">Save</string>
+    <string name="start_point_name">Name</string>
+    <string name="start_point_search_placeholder">Search for a starting spot…</string>
+    <string name="start_point_location_unavailable">Couldn’t get your location.</string>
+    <string name="start_point_location_permission_denied">Location permission denied.</string>
+    <string name="start_point_pick_location">Pick a location first.</string>
+    <string name="start_point_name_required">Give this start point a name.</string>
+    <string name="start_point_save_failed">Couldn’t save this start point.</string>
+    <string name="privacy_zone_title">Privacy zone</string>
+    <string name="privacy_zone_description">Hide nearby locations from beacon viewers.</string>
+    <string name="privacy_zone_radius">Private radius</string>
+    <string name="privacy_zone_radius_value">%1$d m</string>
+</resources>

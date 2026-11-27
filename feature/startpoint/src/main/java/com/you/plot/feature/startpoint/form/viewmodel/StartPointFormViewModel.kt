@@ -14,6 +14,7 @@ import com.you.plot.core.domain.entity.StartPoint
 import com.you.plot.core.domain.entity.WaypointSearchResult
 import com.you.plot.core.domain.usecase.startpoint.GetStartPointByIdUseCase
 import com.you.plot.core.domain.usecase.startpoint.SaveStartPointUseCase
+import com.you.plot.feature.startpoint.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,8 @@ data class StartPointFormUiState(
     val countryCode: String = "ke",
     val position: LatLng? = null,
     val name: String = "",
+    val isPrivate: Boolean = false,
+    val privacyRadiusM: Int = DEFAULT_PRIVACY_RADIUS_METERS,
     val isSaving: Boolean = false,
     val savedId: Long? = null,
     val needsLocationPermission: Boolean = false,
@@ -64,6 +67,8 @@ class StartPointFormViewModel @Inject constructor(
                 it.copy(
                     id = existing.id,
                     name = existing.name,
+                    isPrivate = existing.isPrivate,
+                    privacyRadiusM = existing.privacyRadiusM,
                     position = existing.position,
                     query = existing.name,
                     countryCode = existing.countryCode.ifBlank { "ke" },
@@ -74,6 +79,15 @@ class StartPointFormViewModel @Inject constructor(
 
     fun setCountryCode(code: String) = _state.update { it.copy(countryCode = code) }
     fun setName(name: String) = _state.update { it.copy(name = name) }
+    // Toggles device-only hiding around this saved location.
+    fun setPrivate(enabled: Boolean) = _state.update { currentState ->
+        currentState.copy(isPrivate = enabled)
+    }
+
+    // Updates the protected radius in meters.
+    fun setPrivacyRadius(meters: Int) = _state.update { currentState ->
+        currentState.copy(privacyRadiusM = meters.coerceIn(MIN_PRIVACY_RADIUS_METERS, MAX_PRIVACY_RADIUS_METERS))
+    }
     fun clearError() = _state.update { it.copy(error = null) }
     fun clearNeedsPermission() = _state.update { it.copy(needsLocationPermission = false) }
 
@@ -128,7 +142,7 @@ class StartPointFormViewModel @Inject constructor(
             _state.update { it.copy(isSearching = true) }
             val latLng = currentLocationResolver.resolve()
             if (latLng == null) {
-                _state.update { it.copy(isSearching = false, error = "Couldn't get your location.") }
+                _state.update { it.copy(isSearching = false, error = context.getString(R.string.start_point_location_unavailable)) }
                 return@launch
             }
             _state.update { it.copy(isReverseGeocoding = true) }
@@ -146,16 +160,16 @@ class StartPointFormViewModel @Inject constructor(
     fun onPermissionResult(granted: Boolean) {
         _state.update { it.copy(needsLocationPermission = false) }
         if (granted) onUseMyLocation()
-        else _state.update { it.copy(error = "Location permission denied.") }
+        else _state.update { it.copy(error = context.getString(R.string.start_point_location_permission_denied)) }
     }
 
     fun save() {
         val s = _state.value
         val pos = s.position ?: run {
-            _state.update { it.copy(error = "Pick a location first") }; return
+            _state.update { it.copy(error = context.getString(R.string.start_point_pick_location)) }; return
         }
         if (s.name.isBlank()) {
-            _state.update { it.copy(error = "Give this start point a name") }; return
+            _state.update { it.copy(error = context.getString(R.string.start_point_name_required)) }; return
         }
         _state.update { it.copy(isSaving = true) }
         viewModelScope.launch {
@@ -166,10 +180,14 @@ class StartPointFormViewModel @Inject constructor(
                         name = s.name,
                         position = pos,
                         countryCode = s.countryCode,
+                        isPrivate = s.isPrivate,
+                        privacyRadiusM = s.privacyRadiusM,
                     )
                 )
             }.onSuccess { id -> _state.update { it.copy(isSaving = false, savedId = id) } }
-                .onFailure { e -> _state.update { it.copy(isSaving = false, error = e.message) } }
+                .onFailure {
+                    _state.update { it.copy(isSaving = false, error = context.getString(R.string.start_point_save_failed)) }
+                }
         }
     }
 
@@ -179,3 +197,7 @@ class StartPointFormViewModel @Inject constructor(
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 }
+
+private const val DEFAULT_PRIVACY_RADIUS_METERS = 500
+private const val MIN_PRIVACY_RADIUS_METERS = 100
+private const val MAX_PRIVACY_RADIUS_METERS = 2_000

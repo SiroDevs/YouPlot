@@ -24,9 +24,11 @@ object PrivacyZoneFilter {
     private fun distanceMeters(latitudeA: Double, longitudeA: Double, latitudeB: Double, longitudeB: Double): Double {
         val latitudeDelta = Math.toRadians(latitudeB - latitudeA)
         val longitudeDelta = Math.toRadians(longitudeB - longitudeA)
-        val haversine = sin(latitudeDelta / 2).let { it * it } +
+        val latitudeHalfSine = sin(latitudeDelta / 2)
+        val longitudeHalfSine = sin(longitudeDelta / 2)
+        val haversine = latitudeHalfSine * latitudeHalfSine +
             cos(Math.toRadians(latitudeA)) * cos(Math.toRadians(latitudeB)) *
-            sin(longitudeDelta / 2).let { it * it }
+            longitudeHalfSine * longitudeHalfSine
         return EARTH_RADIUS_METERS * 2 * asin(sqrt(haversine.coerceIn(0.0, 1.0)))
     }
 }
