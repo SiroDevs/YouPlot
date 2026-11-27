@@ -19,14 +19,18 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
 
     @Provides fun provideRouteDao(db: AppDatabase): RouteDao = db.routeDao()
+    // Provides local beacon state access.
+    @Provides fun provideBeaconDao(db: AppDatabase): BeaconDao = db.beaconDao()
     @Provides fun provideWaypointDao(db: AppDatabase): WaypointDao = db.waypointDao()
     @Provides fun providePlanDao(db: AppDatabase): PlanDao = db.planDao()
     @Provides fun provideEventDao(db: AppDatabase): EventDao = db.eventDao()
     @Provides fun provideActivityDao(db: AppDatabase): ActivityDao = db.activityDao()
     @Provides fun provideStartPointDao(db: AppDatabase): StartPointDao = db.startPointDao()
+    // Provides local track point access.
+    @Provides fun provideTrackPointDao(db: AppDatabase): TrackPointDao = db.trackPointDao()
     @Provides fun provideListingDao(db: AppDatabase): ListingDao = db.listingDao()
 }
