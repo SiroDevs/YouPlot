@@ -3,6 +3,7 @@ package com.you.plot.feature.settings.view.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -17,11 +18,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.SportType
+import com.you.plot.feature.settings.R
 import com.you.plot.feature.settings.utils.SportSpeedLimits
 import com.you.plot.feature.settings.view.screen.speedToPaceStr
+import com.you.plot.feature.settings.view.screen.sportLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,30 +46,25 @@ fun SpeedLimitDialog(
     val absMin = 0.5f
 
     AlertDialog(
+        shape = RoundedCornerShape(3.dp),
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                "${
-                    sport.name.lowercase().replaceFirstChar { it.uppercase() }
-                } Speed Range"
-            )
-        },
+        title = { Text(stringResource(R.string.settings_speed_limit_dialog_title, stringResource(sportLabel(sport)))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val minLabel =
-                    if (usePace) speedToPaceStr(range.start) else "%.1f km/h".format(range.start)
-                val maxLabel =
-                    if (usePace) speedToPaceStr(range.endInclusive) else "%.1f km/h".format(range.endInclusive)
+                val minLabel = if (usePace) speedToPaceStr(range.start)
+                else stringResource(R.string.settings_speed_kmh, range.start)
+                val maxLabel = if (usePace) speedToPaceStr(range.endInclusive)
+                else stringResource(R.string.settings_speed_kmh, range.endInclusive)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "Min: $minLabel",
+                        stringResource(R.string.settings_min_value, minLabel),
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
                     )
                     Text(
-                        "Max: $maxLabel",
+                        stringResource(R.string.settings_max_value, maxLabel),
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
                     )
                 }
                 RangeSlider(
@@ -76,24 +75,24 @@ fun SpeedLimitDialog(
                 )
                 if (usePace) {
                     Text(
-                        "Lower km/h = slower pace (higher min/km)",
+                        stringResource(R.string.settings_pace_help),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 // Miles equivalent
                 val minMi = range.start * 0.621371f
                 val maxMi = range.endInclusive * 0.621371f
                 Text(
-                    "≈ %.1f – %.1f mph".format(minMi, maxMi),
+                    stringResource(R.string.settings_miles_range, minMi, maxMi),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(range.start, range.endInclusive) }) { Text("Save") }
+            Button(onClick = { onSave(range.start, range.endInclusive) }) { Text(stringResource(R.string.settings_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }

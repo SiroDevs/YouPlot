@@ -1,0 +1,25 @@
+<resources>
+    <string name="beacon_form_title">Go Live</string>
+    <string name="beacon_form_description">Choose what viewers can see and how long this link stays active.</string>
+    <string name="beacon_form_alias_label">Name shown to viewers</string>
+    <string name="beacon_form_delay_label">Position delay</string>
+    <string name="beacon_form_delay_none">No delay</string>
+    <string name="beacon_form_delay_one_minute">1 minute</string>
+    <string name="beacon_form_delay_five_minutes">5 minutes</string>
+    <string name="beacon_form_delay_fifteen_minutes">15 minutes</string>
+    <string name="beacon_form_expiry_label">Link expiry</string>
+    <string name="beacon_form_expiry_one_hour">1 hour</string>
+    <string name="beacon_form_expiry_six_hours">6 hours</string>
+    <string name="beacon_form_expiry_twelve_hours">12 hours</string>
+    <string name="beacon_form_expiry_one_day">1 day</string>
+    <string name="beacon_form_expiry_three_days">3 days</string>
+    <string name="beacon_form_expiry_seven_days">7 days</string>
+    <string name="beacon_form_show_speed">Share my speed</string>
+    <string name="beacon_form_chat_mode_label">Chat access</string>
+    <string name="beacon_form_chat_off">Chat off</string>
+    <string name="beacon_form_chat_owner_only">Owner only</string>
+    <string name="beacon_form_chat_viewers">Viewers can chat</string>
+    <string name="beacon_form_create_link">Create link</string>
+    <string name="beacon_form_use_options">Use these options</string>
+    <string name="beacon_form_cancel">Cancel</string>
+</resources>

@@ -18,6 +18,7 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.core.domain.entity.BeaconMediaItem
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 
@@ -32,7 +33,9 @@ fun TrackerActivePane(
     onFinish: () -> Unit,
     beacon: TrackerBeaconUiState?,
     isBeaconActionLoading: Boolean,
-    onCreateBeacon: (String, Int, Boolean, BeaconChatMode) -> Unit,
+    beaconSetupPreferences: BeaconSetupPreferences,
+    onSaveBeaconSetupPreferences: (BeaconSetupPreferences) -> Unit,
+    onCreateBeacon: (BeaconSetupPreferences) -> Unit,
     onSetBeaconState: (BeaconPublishStatus) -> Unit,
     onEndBeacon: () -> Unit,
     onResetBeaconLink: () -> Unit,
@@ -91,7 +94,9 @@ fun TrackerActivePane(
 
         BeaconSharingControls(
             beacon = beacon,
+            setupPreferences = beaconSetupPreferences,
             isLoading = isBeaconActionLoading,
+            onSavePreferences = onSaveBeaconSetupPreferences,
             onCreate = onCreateBeacon,
             onPause = { onSetBeaconState(BeaconPublishStatus.PAUSED) },
             onResume = { onSetBeaconState(BeaconPublishStatus.LIVE) },

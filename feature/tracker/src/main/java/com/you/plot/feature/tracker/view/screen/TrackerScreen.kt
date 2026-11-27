@@ -54,7 +54,6 @@ fun TrackerScreen(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val cameraPhotoUri = remember { mutableStateOf<Uri?>(null) }
-
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Upload(it)) }
     }
@@ -76,7 +75,6 @@ fun TrackerScreen(
         }
         Unit
     }
-
     val fineLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> viewModel.onLocationPermissionResult(granted) }
@@ -85,7 +83,6 @@ fun TrackerScreen(
         fineLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         viewModel.onLocationServicesResult(context.isLocationOn())
     }
-
     LaunchedEffect(state.showFullScreenStopReminder) {
         if (state.showFullScreenStopReminder) vibrate(context)
     }
@@ -120,7 +117,6 @@ fun TrackerScreen(
         fineLocationLauncher = fineLocationLauncher,
         context = context,
     )
-
     val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded)
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
 
@@ -152,6 +148,8 @@ fun TrackerScreen(
         if (activity == null) {
             TrackerReadyPane(
                 allPermissionsGranted = state.allPermissionsGranted,
+                beaconSetupPreferences = state.beaconSetupPreferences,
+                onSaveBeaconSetupPreferences = viewModel::saveBeaconSetupPreferences,
                 onStart = viewModel::startActivity,
                 modifier = Modifier
                     .fillMaxSize()
@@ -166,7 +164,9 @@ fun TrackerScreen(
                 onResume = viewModel::resumeActivity,
                 onFinish = viewModel::completeActivity,
                 beacon = state.beacon,
+                beaconSetupPreferences = state.beaconSetupPreferences,
                 isBeaconActionLoading = state.isBeaconActionLoading,
+                onSaveBeaconSetupPreferences = viewModel::saveBeaconSetupPreferences,
                 onCreateBeacon = viewModel::createBeacon,
                 onSetBeaconState = viewModel::setBeaconState,
                 onEndBeacon = viewModel::endBeacon,

@@ -4,6 +4,7 @@ import android.content.Context
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.utils.TrackerUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,14 +28,11 @@ class TrackerBeaconChatCoordinator @Inject constructor(
     // Creates an owner beacon with the selected sharing preferences.
     fun create(
         activity: ActivityActivity,
-        alias: String,
-        delaySeconds: Int,
-        showSpeed: Boolean,
-        mode: BeaconChatMode,
+        preferences: BeaconSetupPreferences,
         scope: CoroutineScope,
         state: MutableStateFlow<TrackerUiState>,
     ) = runBeaconAction(scope, state) {
-        beaconController.create(activity, alias, delaySeconds, showSpeed, mode)
+        beaconController.create(activity, preferences)
     }
 
     // Changes whether the viewer position updates are live or paused.

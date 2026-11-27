@@ -36,6 +36,7 @@ class BeaconApiImpl @Inject constructor(
     override suspend fun create(request: BeaconCreateRequest): BeaconCredentials {
         require(request.chatMode in CHAT_MODES) { "Beacon chat mode is invalid." }
         require(request.delaySeconds in 0..MAX_DELAY_SECONDS) { "Beacon delay is invalid." }
+        require(request.expiresInHours in 1..MAX_BEACON_LIFETIME_HOURS) { "Beacon expiry is invalid." }
         val body = JSONObject()
             .put("alias", request.alias)
             .put("title", request.title ?: JSONObject.NULL)
@@ -43,6 +44,7 @@ class BeaconApiImpl @Inject constructor(
             .put("chat_mode", request.chatMode)
             .put("show_speed", request.showSpeed)
             .put("delay_seconds", request.delaySeconds)
+            .put("expires_in_hours", request.expiresInHours)
             .put("route", request.route?.toBeaconJson(request.waypointEtas) ?: JSONObject.NULL)
         val response = postFunction("beacon-create", null, body)
         return BeaconCredentials(
@@ -197,6 +199,7 @@ private const val MAX_POLYLINE_POINTS = 200
 private const val MAX_WAYPOINTS = 32
 private const val MAX_WAYPOINT_NAME_LENGTH = 40
 private const val MAX_DELAY_SECONDS = 3600
+private const val MAX_BEACON_LIFETIME_HOURS = 168
 private const val MAX_ELAPSED_SECONDS = 31_536_000
 private const val MAX_ROUTE_DISTANCE_KM = 1_000_000.0
 private const val MAX_PLAN_DAYS = 365

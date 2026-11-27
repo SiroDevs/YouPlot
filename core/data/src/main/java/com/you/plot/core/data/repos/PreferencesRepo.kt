@@ -3,6 +3,8 @@ package com.you.plot.core.data.repos
 import android.content.Context
 import androidx.core.content.edit
 import com.you.plot.core.common.utils.PrefConstants
+import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +46,42 @@ class PreferencesRepo @Inject constructor(
     var usePaceForRunWalk: Boolean
         get() = prefs.getBoolean(PrefConstants.USE_PACE_FOR_RUN_WALK, true)
         set(value) = prefs.edit { putBoolean(PrefConstants.USE_PACE_FOR_RUN_WALK, value) }
+
+    var beaconAlias: String
+        get() = prefs.getString(PrefConstants.BEACON_ALIAS, "") ?: ""
+        set(value) = prefs.edit { putString(PrefConstants.BEACON_ALIAS, value) }
+
+    var beaconDelaySeconds: Int
+        get() = prefs.getInt(PrefConstants.BEACON_DELAY_SECONDS, 0)
+        set(value) = prefs.edit { putInt(PrefConstants.BEACON_DELAY_SECONDS, value) }
+
+    var beaconExpiresInHours: Int
+        get() = prefs.getInt(PrefConstants.BEACON_EXPIRES_IN_HOURS, 24).coerceIn(1, 168)
+        set(value) = prefs.edit { putInt(PrefConstants.BEACON_EXPIRES_IN_HOURS, value.coerceIn(1, 168)) }
+
+    var beaconShowSpeed: Boolean
+        get() = prefs.getBoolean(PrefConstants.BEACON_SHOW_SPEED, true)
+        set(value) = prefs.edit { putBoolean(PrefConstants.BEACON_SHOW_SPEED, value) }
+
+    var beaconChatMode: String
+        get() = prefs.getString(PrefConstants.BEACON_CHAT_MODE, "viewers") ?: "viewers"
+        set(value) = prefs.edit { putString(PrefConstants.BEACON_CHAT_MODE, value) }
+
+    var beaconSetupPreferences: BeaconSetupPreferences
+        get() = BeaconSetupPreferences(
+            alias = beaconAlias,
+            delaySeconds = beaconDelaySeconds,
+            showSpeed = beaconShowSpeed,
+            expiresInHours = beaconExpiresInHours,
+            chatMode = BeaconChatMode.entries.firstOrNull { it.value == beaconChatMode } ?: BeaconChatMode.VIEWERS,
+        )
+        set(value) {
+            beaconAlias = value.alias
+            beaconDelaySeconds = value.delaySeconds
+            beaconExpiresInHours = value.expiresInHours
+            beaconShowSpeed = value.showSpeed
+            beaconChatMode = value.chatMode.value
+        }
 
     fun getSpeedMin(sport: com.you.plot.core.common.entity.SportType): Float =
         prefs.getFloat("speed_min_${sport.name}", 0f)

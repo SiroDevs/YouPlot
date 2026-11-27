@@ -7,6 +7,7 @@ import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.repos.BeaconChatRepo
 import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.usecase.tracker.CreateBeaconUseCase
 import com.you.plot.core.domain.usecase.tracker.EndBeaconUseCase
@@ -50,23 +51,22 @@ class TrackerBeaconController @Inject constructor(
     // Creates a beacon with the activity route and user-selected sharing options.
     suspend fun create(
         activity: ActivityActivity,
-        alias: String,
-        delaySeconds: Int,
-        showSpeed: Boolean,
-        chatMode: BeaconChatMode,
+        preferences: BeaconSetupPreferences,
     ) {
+        val alias = preferences.alias.trim()
         require(alias.isNotBlank()) { "Beacon alias is required." }
         require(alias.length <= MAX_ALIAS_LENGTH) { "Beacon alias is too long." }
         val route = routeRepo.getRouteById(activity.routeId)
         createBeacon(
             activity.id,
             BeaconCreateRequest(
-                alias = alias.trim(),
+                alias = alias,
                 title = route?.name,
                 sport = route?.sportType?.name,
-                showSpeed = showSpeed,
-                chatMode = chatMode.value,
-                delaySeconds = delaySeconds,
+                showSpeed = preferences.showSpeed,
+                chatMode = preferences.chatMode.value,
+                delaySeconds = preferences.delaySeconds,
+                expiresInHours = preferences.expiresInHours,
                 route = route,
                 waypointEtas = activity.waypointProgress.associate { progress ->
                     progress.waypoint.id to progress.estimatedArrival

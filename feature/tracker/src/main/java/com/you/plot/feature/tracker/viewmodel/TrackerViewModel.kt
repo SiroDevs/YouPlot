@@ -1,15 +1,14 @@
 package com.you.plot.feature.tracker.viewmodel
 
-import android.content.Context
-import android.content.Intent
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.you.plot.core.common.entity.ActivityStatus
+import com.you.plot.core.data.repos.PreferencesRepo
 import com.you.plot.core.domain.entity.ActivityActivity
-import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.core.domain.entity.WaypointProgress
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.usecase.tracker.GetActiveActivityUseCase
@@ -18,7 +17,6 @@ import com.you.plot.core.domain.usecase.tracker.StartActivityUseCase
 import com.you.plot.feature.tracker.service.TrackingService
 import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.utils.TrackerUiState
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +30,6 @@ import javax.inject.Inject
 @HiltViewModel
 class TrackerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    @param:ApplicationContext private val context: Context,
     private val startActivityUseCase: StartActivityUseCase,
     private val getActiveActivityUseCase: GetActiveActivityUseCase,
     private val observeActivityUseCase: ObserveActivityUseCase,
@@ -40,14 +37,17 @@ class TrackerViewModel @Inject constructor(
     private val beaconController: TrackerBeaconController,
     private val chatCoordinator: TrackerBeaconChatCoordinator,
     private val galleryCoordinator: TrackerBeaconGalleryCoordinator,
+    private val trackingServiceController: TrackerServiceController,
+    private val preferencesRepo: PreferencesRepo,
 ) : ViewModel() {
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
-    private val _state = MutableStateFlow(TrackerUiState())
+    private val _state = MutableStateFlow(TrackerUiState(beaconSetupPreferences = preferencesRepo.beaconSetupPreferences))
     val state: StateFlow<TrackerUiState> = _state.asStateFlow()
 
     private var activityJob: Job? = null
     private var beaconJob: Job? = null
     private var dismissedStopWaypointId: Long? = null
+
     init {
         loadOrCreateActivity()
     }
@@ -102,21 +102,13 @@ class TrackerViewModel @Inject constructor(
 
     private fun startServiceWhenReady(activity: ActivityActivity) {
         if (activity.status != ActivityStatus.IN_PROGRESS || !_state.value.allPermissionsGranted) return
-        val intent = Intent(context, TrackingService::class.java).apply {
-            action = TrackingService.ACTION_START
-            putExtra(TrackingService.EXTRA_SESSION_ID, activity.id)
-        }
-        runCatching { ContextCompat.startForegroundService(context, intent) }
-            .onFailure { error ->
-                _state.update { it.copy(error = error.message) }
-            }
+        runCatching { trackingServiceController.start(activity.id) }
+            .onFailure { error -> _state.update { it.copy(error = error.message) } }
     }
 
     private fun sendServiceAction(action: String) {
-        val intent = Intent(context, TrackingService::class.java).apply { this.action = action }
-        context.startService(intent)
+        trackingServiceController.send(action)
     }
-
     fun onLocationPermissionResult(granted: Boolean) {
         _state.update { it.copy(locationPermissionGranted = granted) }; _state.value.activity?.let(::startServiceWhenReady)
     }
@@ -125,9 +117,8 @@ class TrackerViewModel @Inject constructor(
     }
 
     fun showPermissionRationale() = _state.update { it.copy(showPermissionRationale = true) }
-
     fun dismissPermissionRationale() = _state.update { it.copy(showPermissionRationale = false) }
-    fun startActivity() {
+    fun startActivity(beaconSetup: BeaconSetupPreferences? = null) {
         if (!_state.value.allPermissionsGranted) {
             _state.update { it.copy(showPermissionRationale = true) }
             return
@@ -138,7 +129,10 @@ class TrackerViewModel @Inject constructor(
             runCatching { startActivityUseCase(planId) }
                 .onSuccess { id ->
                     observeActivity(id)
-                    activityRepo.getActivityById(id)?.let(::startServiceWhenReady)
+                    activityRepo.getActivityById(id)?.let { activity ->
+                        startServiceWhenReady(activity)
+                        beaconSetup?.let { chatCoordinator.create(activity, it, viewModelScope, _state) }
+                    }
                 }
                 .onFailure { error ->
                     _state.update { it.copy(isLoading = false, error = error.message) }
@@ -164,10 +158,16 @@ class TrackerViewModel @Inject constructor(
 
     fun completeActivity() = sendServiceAction(TrackingService.ACTION_STOP)
 
-    // Creates a link and starts sharing with the selected device-side delay.
-    fun createBeacon(alias: String, delaySeconds: Int, showSpeed: Boolean, chatMode: BeaconChatMode) {
+    // Saves the owner's reusable live-sharing preferences.
+    fun saveBeaconSetupPreferences(preferences: BeaconSetupPreferences) {
+        preferencesRepo.beaconSetupPreferences = preferences
+        _state.update { it.copy(beaconSetupPreferences = preferences) }
+    }
+
+    fun createBeacon(preferences: BeaconSetupPreferences) {
+        saveBeaconSetupPreferences(preferences)
         val activity = _state.value.activity ?: return
-        chatCoordinator.create(activity, alias, delaySeconds, showSpeed, chatMode, viewModelScope, _state)
+        chatCoordinator.create(activity, preferences, viewModelScope, _state)
     }
 
     // Pauses or resumes viewer updates for the active activity.

@@ -3,6 +3,7 @@ package com.you.plot.feature.settings.viewmodel
 import androidx.lifecycle.ViewModel
 import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.data.repos.PreferencesRepo
+import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.feature.settings.utils.DEFAULT_SPEED_LIMITS
 import com.you.plot.feature.settings.utils.SettingsUiState
 import com.you.plot.feature.settings.utils.SportSpeedLimits
@@ -27,6 +28,7 @@ class SettingsViewModel @Inject constructor(
                 SportType.RUNNING
             ),
             usePaceForRunWalk = prefsRepo.usePaceForRunWalk,
+            beaconSetupPreferences = prefsRepo.beaconSetupPreferences,
             sportSpeedLimits = DEFAULT_SPEED_LIMITS.mapValues { (sport, defaults) ->
                 SportSpeedLimits(
                     minSpeed = prefsRepo.getSpeedMin(sport).takeIf { it > 0f } ?: defaults.minSpeed,
@@ -55,6 +57,11 @@ class SettingsViewModel @Inject constructor(
     fun setUsePaceForRunWalk(pace: Boolean) {
         prefsRepo.usePaceForRunWalk = pace
         _state.update { it.copy(usePaceForRunWalk = pace) }
+    }
+
+    fun setBeaconSetupPreferences(preferences: BeaconSetupPreferences) {
+        prefsRepo.beaconSetupPreferences = preferences
+        _state.update { it.copy(beaconSetupPreferences = preferences) }
     }
 
     fun setSpeedLimit(sport: SportType, minSpeed: Float, maxSpeed: Float) {

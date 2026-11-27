@@ -14,6 +14,7 @@ data class BeaconCreateRequest(
     val chatMode: String = BeaconChatMode.VIEWERS.value,
     val showSpeed: Boolean = true,
     val delaySeconds: Int = 0,
+    val expiresInHours: Int = 24,
     val route: Route? = null,
     val waypointEtas: Map<Long, Long> = emptyMap(),
 )

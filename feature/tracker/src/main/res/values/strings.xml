@@ -1,4 +1,14 @@
 <resources>
+    <string name="tracker_ready_title">Ready to start?</string>
+    <string name="tracker_waiting_for_permissions">Waiting for permissions…</string>
+    <string name="tracker_start_activity">Start activity</string>
+    <string name="beacon_start_with_activity">Share this activity live</string>
+    <string name="beacon_prestart_link_preview">Your share link will be created when this activity starts.</string>
+    <string name="beacon_prestart_privacy_summary">Saved privacy zones are applied before location points are shared.</string>
+    <string name="beacon_configure_before_sharing">Configure sharing</string>
+    <string name="beacon_alias_required_before_start">Choose the name viewers will see before starting live sharing.</string>
+    <string name="beacon_start_live_activity">Start and go live</string>
+    <string name="beacon_use_options">Use these options</string>
     <string name="tracking_notification_channel">Activity tracking</string>
     <string name="tracking_notification_title">YouPlot — Tracking</string>
     <string name="tracking_notification_active">Activity in progress</string>

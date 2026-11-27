@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsBike
 import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,7 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.common.utils.AppConstants
@@ -38,10 +35,12 @@ import com.you.plot.core.designsystem.theme.themeName
 import com.you.plot.core.ui.action.AppTopBar
 import com.you.plot.core.ui.action.ToggleItem
 import com.you.plot.core.ui.dialog.PickerDialog
+import com.you.plot.core.ui.beacon.BeaconSetupDialog
 import com.you.plot.core.ui.general.InfoDivider
 import com.you.plot.core.ui.general.InfoItem
 import com.you.plot.core.ui.general.InfoSection
 import com.you.plot.core.ui.general.ValueItem
+import com.you.plot.feature.settings.R
 import com.you.plot.feature.settings.view.components.SpeedLimitDialog
 import com.you.plot.feature.settings.viewmodel.SettingsViewModel
 
@@ -55,6 +54,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsState()
     val theme = themeRepo.selectedTheme
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showBeaconSetupDialog by remember { mutableStateOf(false) }
 
     if (showThemeDialog) {
         ThemeSelectorDialog(
@@ -63,13 +63,25 @@ fun SettingsScreen(
     }
     if (state.showDefaultSportDialog) {
         PickerDialog(
-            title = "Default Sport",
-            options = SportType.entries.map {
-                it to it.name.lowercase().replaceFirstChar { c -> c.uppercase() }
+            title = stringResource(R.string.settings_default_sport),
+            options = SportType.entries.map { sport ->
+                sport to stringResource(sportLabel(sport))
             },
             selected = state.defaultSport,
             onDismiss = viewModel::dismissDefaultSportDialog,
             onConfirm = viewModel::setDefaultSport,
+        )
+    }
+    if (showBeaconSetupDialog) {
+        BeaconSetupDialog(
+            initialPreferences = state.beaconSetupPreferences,
+            isLoading = false,
+            confirmLabel = R.string.settings_beacon_save,
+            onDismiss = { showBeaconSetupDialog = false },
+            onConfirm = { preferences ->
+                viewModel.setBeaconSetupPreferences(preferences)
+                showBeaconSetupDialog = false
+            },
         )
     }
     // Speed limit editor dialog
@@ -91,46 +103,46 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        topBar = { AppTopBar(title = "Settings", showGoBack = true, onNavIconClick = onBack) },
+        topBar = { AppTopBar(title = stringResource(R.string.settings_title), showGoBack = true, onNavIconClick = onBack) },
     ) { padding ->
         Column(Modifier
             .fillMaxSize()
             .padding(padding)
             .verticalScroll(rememberScrollState())) {
 
-            InfoSection("Appearance") {
+            InfoSection(stringResource(R.string.settings_appearance)) {
                 ValueItem(
-                    icon = Icons.Default.Palette, title = "Theme",
+                    icon = Icons.Default.Palette, title = stringResource(R.string.settings_theme),
                     value = themeName(state.themeMode), onClick = { showThemeDialog = true })
             }
 
-            InfoSection("Activity") {
+            InfoSection(stringResource(R.string.settings_activity)) {
                 ValueItem(
-                    icon = Icons.Default.DirectionsRun, title = "Default Sport",
-                    value = state.defaultSport.name.lowercase().replaceFirstChar { it.uppercase() },
+                    icon = Icons.Default.DirectionsRun, title = stringResource(R.string.settings_default_sport),
+                    value = stringResource(sportLabel(state.defaultSport)),
                     onClick = viewModel::showDefaultSportDialog
                 )
                 InfoDivider()
                 ToggleItem(
                     icon = Icons.Default.Straighten,
-                    title = "Distance Unit",
-                    subtitle = if (state.distanceUnitMetric) "Kilometres (km)" else "Miles (mi)",
+                    title = stringResource(R.string.settings_distance_unit),
+                    subtitle = stringResource(if (state.distanceUnitMetric) R.string.settings_kilometres else R.string.settings_miles),
                     checked = state.distanceUnitMetric,
                     onCheckedChange = viewModel::setDistanceUnitMetric
                 )
                 InfoDivider()
                 ToggleItem(
                     icon = Icons.Default.Speed,
-                    title = "Use Pace for Running/Walking",
-                    subtitle = if (state.usePaceForRunWalk) "Displaying min/km" else "Displaying km/h",
+                    title = stringResource(R.string.settings_pace_for_run_walk),
+                    subtitle = stringResource(if (state.usePaceForRunWalk) R.string.settings_pace_display else R.string.settings_speed_display),
                     checked = state.usePaceForRunWalk,
                     onCheckedChange = viewModel::setUsePaceForRunWalk
                 )
             }
 
-            InfoSection("Speed Limits") {
+            InfoSection(stringResource(R.string.settings_speed_limits)) {
                 Text(
-                    "Set the min/max speed range shown in sliders for each sport.",
+                    stringResource(R.string.settings_speed_limits_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -141,32 +153,53 @@ fun SettingsScreen(
                         state.usePaceForRunWalk && (sport == SportType.RUNNING || sport == SportType.WALKING)
                     ValueItem(
                         icon = sport.settingsIcon,
-                        title = sport.name.lowercase().replaceFirstChar { it.uppercase() },
+                        title = stringResource(sportLabel(sport)),
                         value = if (limits != null) {
-                            if (usePace)
-                                "${speedToPaceStr(limits.minSpeed)} – ${speedToPaceStr(limits.maxSpeed)} min/km"
-                            else
-                                "${limits.minSpeed.toInt()}–${limits.maxSpeed.toInt()} km/h"
-                        } else "Default",
+                            if (usePace) stringResource(
+                                R.string.settings_pace_range,
+                                speedToPaceStr(limits.minSpeed),
+                                speedToPaceStr(limits.maxSpeed),
+                            ) else stringResource(
+                                R.string.settings_speed_range,
+                                limits.minSpeed.toInt(),
+                                limits.maxSpeed.toInt(),
+                            )
+                        } else stringResource(R.string.settings_default_value),
                         onClick = { viewModel.showSpeedEditor(sport) },
                     )
                     if (index < SportType.entries.lastIndex) InfoDivider()
                 }
             }
 
-            InfoSection("Notifications") {
+            InfoSection(stringResource(R.string.settings_live_sharing)) {
+                val alias = state.beaconSetupPreferences.alias.ifBlank {
+                    stringResource(R.string.settings_beacon_name_not_set)
+                }
+                ValueItem(
+                    icon = Icons.Default.Info,
+                    title = stringResource(R.string.settings_live_sharing_defaults),
+                    value = stringResource(
+                        R.string.settings_beacon_summary,
+                        alias,
+                        state.beaconSetupPreferences.expiresInHours,
+                    ),
+                    onClick = { showBeaconSetupDialog = true },
+                )
+            }
+
+            InfoSection(stringResource(R.string.settings_notifications)) {
                 ToggleItem(
-                    icon = Icons.Default.Notifications, title = "Plan Reminders",
-                    subtitle = "Receive reminders for upcoming plans",
+                    icon = Icons.Default.Notifications, title = stringResource(R.string.settings_plan_reminders),
+                    subtitle = stringResource(R.string.settings_plan_reminders_summary),
                     checked = state.notificationsEnabled,
                     onCheckedChange = viewModel::setNotificationsEnabled
                 )
             }
 
-            InfoSection("App") {
+            InfoSection(stringResource(R.string.settings_app)) {
                 InfoItem(
                     icon = Icons.Default.Info,
-                    title = "Version",
+                    title = stringResource(R.string.settings_version),
                     value = AppConstants.APP_VERSION
                 )
             }
@@ -175,19 +208,3 @@ fun SettingsScreen(
         }
     }
 }
-
-fun speedToPaceStr(speed: Float): String {
-    if (speed <= 0f) return "–"
-    val secPerKm = 3600f / speed
-    val min = (secPerKm / 60).toInt()
-    val sec = (secPerKm % 60).toInt()
-    return "%d:%02d".format(min, sec)
-}
-
-private val SportType.settingsIcon: ImageVector
-    get() = when (this) {
-        SportType.RUNNING -> Icons.Default.DirectionsRun
-        SportType.CYCLING -> Icons.Default.DirectionsBike
-        SportType.HIKING -> Icons.Default.TrendingUp
-        SportType.WALKING -> Icons.Default.DirectionsWalk
-    }

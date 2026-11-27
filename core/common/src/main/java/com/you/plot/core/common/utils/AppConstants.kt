@@ -41,6 +41,11 @@ object PrefConstants {
     const val DISTANCE_UNIT_METRIC = "distance_unit_metric"
     const val DEFAULT_SPORT = "default_sport"
     const val USE_PACE_FOR_RUN_WALK = "use_pace_for_run_walk"
+    const val BEACON_ALIAS = "beacon_alias"
+    const val BEACON_DELAY_SECONDS = "beacon_delay_seconds"
+    const val BEACON_EXPIRES_IN_HOURS = "beacon_expires_in_hours"
+    const val BEACON_SHOW_SPEED = "beacon_show_speed"
+    const val BEACON_CHAT_MODE = "beacon_chat_mode"
 }
 
 object NotifConstants {
