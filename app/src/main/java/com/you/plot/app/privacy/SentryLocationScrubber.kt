@@ -9,7 +9,7 @@ internal object SentryLocationScrubber {
         "(?i)(^|[._-])(lat|latitude|lon|lng|longitude|coords?|coordinates|location|geo)([._-]|$)",
     )
     private val namedCoordinate = Regex(
-        "(?i)\\b(lat(?:itude)?|lon(?:gitude)?|lng)\\s*[:=]\\s*[-+]?\\d+(?:\\.\\d+)?",
+        "(?i)\\b[\"']?(lat(?:itude)?|lon(?:gitude)?|lng)[\"']?\\s*[:=]\\s*[-+]?\\d+(?:\\.\\d+)?",
     )
     private val coordinatePair = Regex(
         """(?<![\w.])[-+]?(?:[0-8]?\d(?:\.\d+)?|90(?:\.0+)?)\s*,\s*[-+]?(?:1[0-7]\d(?:\.\d+)?|180(?:\.0+)?|[0-9]?\d(?:\.\d+)?)(?![\w.])""",
