@@ -13,6 +13,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.entity.GeoFix
+import com.you.plot.core.common.utils.TrackingLocationSamplingPolicy
 import com.you.plot.core.domain.repos.LocationRepo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -30,23 +31,37 @@ class LocationRepoImpl @Inject constructor(
 
     @SuppressLint("MissingPermission")
     override fun getGeoFixUpdates(intervalMs: Long): Flow<GeoFix> = callbackFlow {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, intervalMs)
-            .setWaitForAccurateLocation(false)
-            .setMinUpdateIntervalMillis(intervalMs / 2)
-            .build()
+        var requestedIntervalMs = intervalMs
 
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.lastLocation?.let { location ->
-                    trySend(location.toGeoFix())
+                    val fix = location.toGeoFix()
+                    trySend(fix)
+                    val nextIntervalMs = TrackingLocationSamplingPolicy.intervalMillis(fix)
+                    if (nextIntervalMs != requestedIntervalMs) {
+                        requestedIntervalMs = nextIntervalMs
+                        fusedClient.requestLocationUpdates(
+                            buildLocationRequest(nextIntervalMs), this, Looper.getMainLooper(),
+                        )
+                    }
                 }
             }
         }
 
-        fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        fusedClient.requestLocationUpdates(buildLocationRequest(intervalMs), callback, Looper.getMainLooper())
 
         awaitClose { fusedClient.removeLocationUpdates(callback) }
     }
+
+    // Builds a high-accuracy request with a bounded fastest update interval.
+    private fun buildLocationRequest(intervalMs: Long) = LocationRequest.Builder(
+        Priority.PRIORITY_HIGH_ACCURACY,
+        intervalMs.coerceAtLeast(MIN_LOCATION_INTERVAL_MS),
+    )
+        .setWaitForAccurateLocation(false)
+        .setMinUpdateIntervalMillis(intervalMs.coerceAtLeast(MIN_LOCATION_INTERVAL_MS) / 2)
+        .build()
 
     @SuppressLint("MissingPermission")
     override suspend fun getLastKnownLocation(): LatLng? {
@@ -72,3 +87,5 @@ class LocationRepoImpl @Inject constructor(
             .takeIf { it in 0..100 }
     }
 }
+
+private const val MIN_LOCATION_INTERVAL_MS = 1_000L

@@ -3,6 +3,7 @@ package com.you.plot.app
 import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.utils.TrackingLocationSamplingPolicy
 import com.you.plot.core.data.privacy.PrivacyZoneFilter
 import com.you.plot.core.database.model.StartPointEntity
 import com.you.plot.core.domain.entity.ActivityActivity
@@ -83,6 +84,40 @@ class BeaconCoreRulesTest {
         assertTrue(updated.distCovered > 111.0)
     }
 
+    // Uses a five-second cadence while moving faster than three kilometers per hour.
+    @Test
+    fun samplingPolicyUsesMovingInterval() {
+        assertEquals(5_000L, TrackingLocationSamplingPolicy.intervalMillis(fix(0.0, 0.0, speed = 1f)))
+    }
+
+    // Uses a ten-second cadence while walking or moving slowly.
+    @Test
+    fun samplingPolicyUsesSlowInterval() {
+        assertEquals(10_000L, TrackingLocationSamplingPolicy.intervalMillis(fix(0.0, 0.0, speed = 0.5f)))
+    }
+
+    // Reduces stationary GPS work while retaining a periodic heartbeat.
+    @Test
+    fun samplingPolicyUsesStationaryInterval() {
+        assertEquals(30_000L, TrackingLocationSamplingPolicy.intervalMillis(fix(0.0, 0.0, speed = 0.1f)))
+    }
+
+    // Uses the low-battery cadence regardless of movement speed.
+    @Test
+    fun samplingPolicyUsesLowBatteryInterval() {
+        assertEquals(15_000L, TrackingLocationSamplingPolicy.intervalMillis(fix(
+            0.0, 0.0, speed = 3f, battery = 14,
+        )))
+    }
+
+    // Keeps the normal movement interval at the configured low-battery boundary.
+    @Test
+    fun samplingPolicyUsesNormalIntervalAtFifteenPercent() {
+        assertEquals(5_000L, TrackingLocationSamplingPolicy.intervalMillis(fix(
+            0.0, 0.0, speed = 3f, battery = 15,
+        )))
+    }
+
     // Builds a realistic service location fix for rule checks.
     private fun fix(
         latitude: Double,
@@ -90,7 +125,8 @@ class BeaconCoreRulesTest {
         accuracy: Float = 5f,
         speed: Float = 3f,
         recordedAt: Long = 1_000L,
-    ) = GeoFix(latitude, longitude, accuracy, speed, 0f, null, recordedAt)
+        battery: Int? = 100,
+    ) = GeoFix(latitude, longitude, accuracy, speed, 0f, null, recordedAt, battery)
 
     // Builds the saved home zone used by the privacy filter.
     private fun homeZone() = StartPointEntity(
