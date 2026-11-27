@@ -7,6 +7,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.collections.forEach
 
+// Keep restored tracker waypoints aligned with their route-local IDs.
+fun List<WaypointProgress>.withStableProgressWaypointIds(routeId: Long): List<WaypointProgress> =
+    map { progress ->
+        progress.copy(
+            waypoint = progress.waypoint.copy(
+                id = progress.waypoint.orderIndex.toLong(),
+                routeId = routeId,
+            ),
+        )
+    }
+
 @JvmName("waypointProgressListToJson")
 fun List<WaypointProgress>.toJson(): String {
     val arr = JSONArray()

@@ -47,7 +47,7 @@ fun ActivityActivity.toEntity() = ActivityEntity(
     lastStopReminderWaypointId = lastStopReminderWaypointId,
     currentLat = currentLocation?.latitude, currentLng = currentLocation?.longitude,
     currentSpeed = currentSpeed, distCovered = distCovered,
-    waypointProgress = waypointProgress.toJson(),
+    waypointProgress = waypointProgress.withStableProgressWaypointIds(routeId).toJson(),
     estimatedCompletion = estimatedCompletion,
 )
 
@@ -64,6 +64,7 @@ fun ActivityEntity.toDomain() = ActivityActivity(
         currentLng
     ) else null,
     currentSpeed = currentSpeed, distCovered = distCovered,
-    waypointProgress = waypointProgress.toWaypointProgressList(),
+    waypointProgress = waypointProgress.toWaypointProgressList()
+        .withStableProgressWaypointIds(routeId),
     estimatedCompletion = estimatedCompletion,
 )

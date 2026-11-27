@@ -6,6 +6,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.collections.forEach
 
+// Keep serialized waypoint IDs unique within their route.
+fun List<Waypoint>.withStableWaypointIds(routeId: Long): List<Waypoint> =
+    map { waypoint ->
+        waypoint.copy(id = waypoint.orderIndex.toLong(), routeId = routeId)
+    }
+
 @JvmName("waypointListToJson")
 fun List<Waypoint>.toJson(): String {
     val arr = JSONArray()
