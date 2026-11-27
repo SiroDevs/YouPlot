@@ -70,9 +70,9 @@ class BeaconDatabaseMigrationTest {
         migrated.close()
     }
 
-    // Verifies live points receive ordered sequences and honor the upload cutoff.
+    // Verifies live sequences, cutoff filtering, the 50-point cap, and pending count.
     @Test
-    fun livePointSequencesRespectUploadCutoff() = runBlocking {
+    fun livePointSequencesRespectCutoffAndBatchLimit() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(
             InstrumentationRegistry.getInstrumentation().targetContext,
             AppDatabase::class.java,
@@ -138,16 +138,16 @@ class BeaconDatabaseMigrationTest {
         )
 
         val trackPointDao = database.trackPointDao()
-        val firstBeaconSequence = trackPointDao.getNextBeaconSequence(activityId)
-        trackPointDao.insert(uploadPoint(activityId, firstBeaconSequence, 1_000L))
-        val secondBeaconSequence = trackPointDao.getNextBeaconSequence(activityId)
-        trackPointDao.insert(uploadPoint(activityId, secondBeaconSequence, 2_000L))
+        for (expectedSequence in 1L..51L) {
+            val assignedSequence = trackPointDao.getNextBeaconSequence(activityId)
+            assertEquals(expectedSequence, assignedSequence)
+            trackPointDao.insert(uploadPoint(activityId, assignedSequence, expectedSequence * 1_000L))
+        }
 
-        assertEquals(1L, firstBeaconSequence)
-        assertEquals(2L, secondBeaconSequence)
         assertEquals(0, trackPointDao.getUploadBatch(activityId, 999L, 50).size)
         assertEquals(1, trackPointDao.getUploadBatch(activityId, 1_000L, 1).size)
-        assertEquals(2, trackPointDao.getPendingUploadCount(activityId))
+        assertEquals(50, trackPointDao.getUploadBatch(activityId, Long.MAX_VALUE, 50).size)
+        assertEquals(51, trackPointDao.getPendingUploadCount(activityId))
 
         database.close()
     }
