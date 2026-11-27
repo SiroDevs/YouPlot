@@ -11,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import com.you.plot.core.common.utils.NotifConstants
 import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.feature.tracker.R
-import com.you.plot.feature.tracker.view.screen.BeaconShareActivity
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,7 +24,9 @@ class TrackingNotificationFactory(
     private val context: Context,
     private val beaconDao: BeaconDao,
 ) {
+    private val beaconNotifications = BeaconNotificationFactory(context)
     @Volatile private var beaconStatus: String? = null
+    @Volatile private var beaconChatMode: String? = null
     @Volatile private var activityId: Long? = null
     private var beaconObservation: Job? = null
 
@@ -36,6 +37,7 @@ class TrackingNotificationFactory(
         beaconObservation = scope.launch {
             beaconDao.observeByActivityId(activityId).collect { beacon ->
                 beaconStatus = beacon?.status
+                beaconChatMode = beacon?.chatMode
                 showBeaconStatus(beaconStatus)
             }
         }
@@ -46,9 +48,11 @@ class TrackingNotificationFactory(
         beaconObservation?.cancel()
         beaconObservation = null
         beaconStatus = null
+        beaconChatMode = null
         activityId = null
     }
 
+    // Creates the low-importance channel used by both tracking notices.
     fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
@@ -60,6 +64,7 @@ class TrackingNotificationFactory(
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
+    // Builds the activity notification with its three tracking controls.
     fun build(contentText: String): Notification {
         val builder = NotificationCompat.Builder(context, NotifConstants.CHANNEL_TRACKING_ID)
             .setContentTitle(context.getString(R.string.tracking_notification_title))
@@ -82,31 +87,21 @@ class TrackingNotificationFactory(
                 context.getString(R.string.tracking_notification_stop),
                 serviceIntent(TrackingService.ACTION_STOP, REQUEST_STOP),
             )
-        val currentActivityId = activityId
-        if (currentActivityId != null && beaconStatus in ACTIVE_BEACON_STATUSES) {
-            builder
-                .setSubText(context.getString(beaconStatusLabel(beaconStatus)))
-                .addAction(
-                    android.R.drawable.ic_menu_share,
-                    context.getString(R.string.tracking_notification_share_beacon),
-                    shareBeaconIntent(currentActivityId),
-                )
-                .addAction(
-                    android.R.drawable.ic_menu_close_clear_cancel,
-                    context.getString(R.string.tracking_notification_stop_beacon),
-                    stopBeaconIntent(currentActivityId),
-                )
+        if (beaconStatus in ACTIVE_BEACON_STATUSES) {
+            builder.setSubText(context.getString(beaconStatusLabel(beaconStatus)))
         } else if (beaconStatus == ENDED_BEACON_STATUS) {
             builder.setSubText(context.getString(R.string.tracking_notification_beacon_ended))
         }
         return builder.build()
     }
 
+    // Updates the persistent activity notification.
     fun show(contentText: String) {
         context.getSystemService(NotificationManager::class.java)
             .notify(NotifConstants.NOTIF_TRACKING_ID, build(contentText))
     }
 
+    // Formats the latest distance, speed and estimated arrival for the activity notice.
     fun showActivityStats(distanceKm: Double, speedKmh: Double, etaMs: Long?) {
         val eta = etaMs?.let {
             val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(it))
@@ -115,13 +110,18 @@ class TrackingNotificationFactory(
         show(context.getString(R.string.tracking_notification_stats, distanceKm, speedKmh, eta))
     }
 
+    // Posts the reached-waypoint reminder in the activity notice.
     fun showWaypointReminder(name: String) {
         show(context.getString(R.string.tracking_notification_waypoint, name))
     }
 
     // Replaces notification content when beacon sharing changes state.
     private fun showBeaconStatus(status: String?) {
-        if (status == null) return
+        val currentActivityId = activityId
+        if (status == null || currentActivityId == null) {
+            beaconNotifications.dismiss()
+            return
+        }
         val message = when (status) {
             LIVE_BEACON_STATUS -> R.string.tracking_notification_beacon_live
             PAUSED_BEACON_STATUS -> R.string.tracking_notification_beacon_paused
@@ -129,30 +129,7 @@ class TrackingNotificationFactory(
             else -> R.string.tracking_notification_active
         }
         show(context.getString(message))
-    }
-
-    // Creates a user-initiated sharesheet action without exposing the link in notification data.
-    private fun shareBeaconIntent(activityId: Long): PendingIntent {
-        val intent = Intent(context, BeaconShareActivity::class.java)
-            .putExtra(BeaconShareActivity.EXTRA_ACTIVITY_ID, activityId)
-        return PendingIntent.getActivity(
-            context,
-            REQUEST_SHARE_BEACON,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
-    // Creates a notification action that ends beacon publishing only.
-    private fun stopBeaconIntent(activityId: Long): PendingIntent {
-        val intent = Intent(context, BeaconStopSharingReceiver::class.java)
-            .putExtra(BeaconStopSharingReceiver.EXTRA_ACTIVITY_ID, activityId)
-        return PendingIntent.getBroadcast(
-            context,
-            REQUEST_STOP_BEACON,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        beaconNotifications.show(currentActivityId, status, beaconChatMode)
     }
 
     // Maps local beacon status into its localized notification label.
@@ -175,8 +152,6 @@ class TrackingNotificationFactory(
         const val REQUEST_PAUSE = 10
         const val REQUEST_RESUME = 11
         const val REQUEST_STOP = 12
-        const val REQUEST_SHARE_BEACON = 13
-        const val REQUEST_STOP_BEACON = 14
     }
 }
 

@@ -52,6 +52,8 @@ object NotifConstants {
     const val CHANNEL_TRACKING_ID = "youplot_tracking"
     const val CHANNEL_TRACKING_NAME = "Activity Tracking"
     const val NOTIF_TRACKING_ID = 1001
+    const val NOTIF_BEACON_ID = 1002
+    const val NOTIF_BEACON_REPLY_ID = 1003
 }
 
 object Routes {

@@ -33,6 +33,9 @@
     <string name="tracking_notification_beacon_ended">Live sharing ended</string>
     <string name="tracking_notification_share_beacon">Share link</string>
     <string name="tracking_notification_stop_beacon">Stop sharing</string>
+    <string name="beacon_notification_title">Live sharing</string>
+    <string name="beacon_notification_reply_sent">Quick reply sent.</string>
+    <string name="beacon_notification_reply_failed">Couldn’t send reply. Check your connection and try again.</string>
     <string name="tracker_activity_title">Activity</string>
     <string name="tracker_error_title">Error</string>
     <string name="tracker_ok">OK</string>
@@ -85,6 +88,11 @@
     <string name="beacon_chat_reply_ok">I’m OK</string>
     <string name="beacon_chat_reply_late">Running late</string>
     <string name="beacon_chat_reply_pickup">Need pickup</string>
+    <string-array name="beacon_notification_quick_replies">
+        <item>@string/beacon_chat_reply_ok</item>
+        <item>@string/beacon_chat_reply_late</item>
+        <item>@string/beacon_chat_reply_pickup</item>
+    </string-array>
     <string name="beacon_chat_mute">Mute viewer</string>
     <string name="beacon_chat_delete">Delete message</string>
     <string name="beacon_chat_viewer">Viewer</string>

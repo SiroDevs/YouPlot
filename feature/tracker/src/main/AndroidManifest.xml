@@ -8,5 +8,8 @@
         <receiver
             android:name=".service.BeaconStopSharingReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".service.BeaconQuickReplyReceiver"
+            android:exported="false" />
     </application>
 </manifest>
