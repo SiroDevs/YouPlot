@@ -7,6 +7,7 @@ import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import com.you.plot.core.domain.repos.BeaconTokenStore
 import javax.inject.Inject
@@ -18,6 +19,7 @@ class BeaconLifecycleRepoImpl @Inject constructor(
     private val beaconDao: BeaconDao,
     private val remoteApi: BeaconRemoteApi,
     private val tokenStore: BeaconTokenStore,
+    private val beaconFlushScheduler: BeaconFlushScheduler,
 ) : BeaconLifecycleRepo {
 
     // Creates a beacon, then saves its credentials separately from Room.
@@ -50,6 +52,7 @@ class BeaconLifecycleRepoImpl @Inject constructor(
         remoteApi.setState(credentials.publishToken, status, stats)
         val beacon = requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
         beaconDao.upsert(beacon.copy(status = status.value, updatedAtMillis = System.currentTimeMillis()))
+        if (status == BeaconPublishStatus.LIVE) beaconFlushScheduler.enqueue(activityId)
     }
 
     // Ends remote sharing and records its local ended state.

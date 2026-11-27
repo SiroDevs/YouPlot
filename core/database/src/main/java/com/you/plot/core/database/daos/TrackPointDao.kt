@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import com.you.plot.core.database.model.TrackPointEntity
 
 // Reads and writes ordered location breadcrumbs.
@@ -18,29 +17,33 @@ interface TrackPointDao {
     @Query("SELECT COALESCE(MAX(sequence), 0) + 1 FROM track_points WHERE activityId = :activityId")
     suspend fun getNextSequence(activityId: Long): Long
 
-    // Assigns and inserts the next sequence without allowing concurrent gaps.
-    @Transaction
-    suspend fun insertNext(point: TrackPointEntity): Long {
-        val sequence = getNextSequence(point.activityId)
-        insert(point.copy(sequence = sequence))
-        return sequence
-    }
+    // Finds the next upload sequence for one live beacon.
+    @Query(
+        "SELECT COALESCE(MAX(beaconSequence), 0) + 1 FROM track_points " +
+            "WHERE beaconActivityId = :activityId",
+    )
+    suspend fun getNextBeaconSequence(activityId: Long): Long
 
     // Adds a batch of breadcrumbs without replacing existing sequences.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(points: List<TrackPointEntity>): List<Long>
 
-    // Loads a bounded batch that has not been uploaded yet.
+    // Loads a delay-eligible batch of uploadable, visible points.
     @Query(
-        "SELECT * FROM track_points WHERE activityId = :activityId " +
-            "AND uploadedAtMillis IS NULL ORDER BY sequence LIMIT :limit"
+        "SELECT * FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 " +
+            "AND uploadedAtMillis IS NULL AND recordedAtMillis <= :cutoffMillis " +
+            "ORDER BY beaconSequence LIMIT :limit",
     )
-    suspend fun getPending(activityId: Long, limit: Int): List<TrackPointEntity>
+    suspend fun getUploadBatch(activityId: Long, cutoffMillis: Long, limit: Int): List<TrackPointEntity>
 
-    // Marks acknowledged breadcrumbs as uploaded.
+    // Counts pending beacon points, including points held by the privacy delay.
+    @Query("SELECT COUNT(*) FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 AND uploadedAtMillis IS NULL")
+    suspend fun getPendingUploadCount(activityId: Long): Int
+
+    // Marks an acknowledged beacon sequence batch as uploaded.
     @Query(
         "UPDATE track_points SET uploadedAtMillis = :uploadedAtMillis " +
-            "WHERE activityId = :activityId AND sequence IN (:sequences)"
+            "WHERE beaconActivityId = :activityId AND beaconSequence IN (:sequences)",
     )
     suspend fun markUploaded(activityId: Long, sequences: List<Long>, uploadedAtMillis: Long)
 

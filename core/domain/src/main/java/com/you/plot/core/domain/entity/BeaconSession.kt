@@ -35,3 +35,16 @@ data class BeaconStats(
     val planDay: Int? = null,
     val planDays: Int? = null,
 )
+
+// Carries one buffered breadcrumb to the beacon ingest endpoint.
+data class BeaconUploadPoint(
+    val sequence: Long,
+    val recordedAtMillis: Long,
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float?,
+    val speedMetersPerSecond: Float?,
+    val bearingDegrees: Float?,
+    val altitudeMeters: Double?,
+    val batteryPercent: Int?,
+)

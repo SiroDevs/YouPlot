@@ -23,6 +23,14 @@ interface BeaconDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(beacon: BeaconEntity)
 
+    // Updates the last successfully sent sequence.
+    @Query("UPDATE beacons SET lastUploadedSequence = MAX(lastUploadedSequence, :sequence), updatedAtMillis = :updatedAtMillis WHERE activityId = :activityId")
+    suspend fun markUploaded(activityId: Long, sequence: Long, updatedAtMillis: Long)
+
+    // Marks a beacon ended after the remote API rejects its capability token.
+    @Query("UPDATE beacons SET status = 'ended', updatedAtMillis = :updatedAtMillis WHERE activityId = :activityId")
+    suspend fun markEnded(activityId: Long, updatedAtMillis: Long)
+
     // Updates a previously saved beacon.
     @Update
     suspend fun update(beacon: BeaconEntity)

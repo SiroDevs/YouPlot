@@ -7,8 +7,10 @@ import com.you.plot.core.data.impls.ActivityRepoImpl
 import com.you.plot.core.data.impls.StartPointRepoImpl
 import com.you.plot.core.data.impls.TrackPointRepoImpl
 import com.you.plot.core.data.impls.BeaconLifecycleRepoImpl
+import com.you.plot.core.data.impls.BeaconUploadRepoImpl
 import com.you.plot.core.data.network.BeaconApiImpl
 import com.you.plot.core.data.security.AndroidBeaconTokenStore
+import com.you.plot.core.data.work.WorkManagerBeaconFlushScheduler
 import com.you.plot.core.domain.repos.LocationRepo
 import com.you.plot.core.domain.repos.PlanRepo
 import com.you.plot.core.domain.repos.RouteRepo
@@ -16,6 +18,8 @@ import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.repos.StartPointRepo
 import com.you.plot.core.domain.repos.TrackPointRepo
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.BeaconUploadRepo
+import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import com.you.plot.core.domain.repos.BeaconTokenStore
 import dagger.Binds
@@ -50,6 +54,14 @@ abstract class DataModule {
     // Binds beacon lifecycle operations to the network and encrypted storage.
     @Binds @Singleton
     abstract fun bindBeaconLifecycleRepo(impl: BeaconLifecycleRepoImpl): BeaconLifecycleRepo
+
+    // Binds durable beacon point uploads to their Room-backed queue.
+    @Binds @Singleton
+    abstract fun bindBeaconUploadRepo(impl: BeaconUploadRepoImpl): BeaconUploadRepo
+
+    // Binds beacon upload scheduling to connected WorkManager jobs.
+    @Binds @Singleton
+    abstract fun bindBeaconFlushScheduler(impl: WorkManagerBeaconFlushScheduler): BeaconFlushScheduler
 
     // Binds beacon Edge Function requests to Ktor.
     @Binds @Singleton

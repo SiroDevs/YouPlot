@@ -5,6 +5,7 @@ import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.BeaconUploadRepo
 import javax.inject.Inject
 
 // Creates a remote beacon and stores its credentials locally.
@@ -35,4 +36,12 @@ class EndBeaconUseCase @Inject constructor(
     // Ends remote sharing while keeping stored credentials for recovery.
     suspend operator fun invoke(activityId: Long, retentionHours: Int = 24) =
         beaconLifecycleRepo.end(activityId, retentionHours)
+}
+
+// Uploads all currently eligible points for one beacon.
+class FlushBeaconPointsUseCase @Inject constructor(
+    private val beaconUploadRepo: BeaconUploadRepo,
+) {
+    // Returns whether the queue drained, paused, ended, or awaits its delay.
+    suspend operator fun invoke(activityId: Long) = beaconUploadRepo.flush(activityId)
 }

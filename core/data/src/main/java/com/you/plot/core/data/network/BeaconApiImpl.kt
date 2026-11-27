@@ -4,6 +4,7 @@ import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.entity.BeaconUploadPoint
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import io.ktor.client.HttpClient
@@ -76,6 +77,17 @@ class BeaconApiImpl @Inject constructor(
             ?.let { Instant.parse(it).toEpochMilli() }
     }
 
+    // Uploads an ordered batch of privacy-filtered activity breadcrumbs.
+    override suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int {
+        require(points.size in 1..MAX_UPLOAD_POINTS) { "Beacon point batch is invalid." }
+        val batch = JSONArray()
+        points.forEach { point -> batch.put(point.toJson()) }
+        val response = postFunction("beacon-points", token, JSONObject().put("points", batch))
+        return response.optInt("accepted", -1).also {
+            check(it in 0..points.size) { "Beacon point response is invalid." }
+        }
+    }
+
     // Sends a bounded JSON request to one configured Supabase Edge Function.
     private suspend fun postFunction(function: String, token: String?, body: JSONObject): JSONObject {
         val endpoint = URI(supabaseUrl)
@@ -99,6 +111,20 @@ class BeaconApiImpl @Inject constructor(
         return JSONObject(responseText)
     }
 }
+
+// Converts one buffered point to the compact ingest contract.
+private fun BeaconUploadPoint.toJson() = JSONObject()
+    .put("seq", sequence)
+    .put("t", recordedAtMillis)
+    .put("lat", latitude)
+    .put("lng", longitude)
+    .apply {
+        accuracyMeters?.let { put("acc", it) }
+        speedMetersPerSecond?.let { put("spd", it) }
+        bearingDegrees?.let { put("brg", it) }
+        altitudeMeters?.let { put("alt", it) }
+        batteryPercent?.let { put("bat", it) }
+    }
 
 // Carries the HTTP status and stable Edge Function error code.
 class BeaconApiException(val statusCode: Int, val errorCode: String) : Exception(errorCode)
@@ -151,6 +177,7 @@ private const val MAX_DELAY_SECONDS = 3600
 private const val MAX_ELAPSED_SECONDS = 31_536_000
 private const val MAX_ROUTE_DISTANCE_KM = 1_000_000.0
 private const val MAX_PLAN_DAYS = 365
+private const val MAX_UPLOAD_POINTS = 100
 private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L
 private val CHAT_MODES = setOf("off", "owner_only", "viewers")
 private val RETENTION_HOURS = setOf(0, 1, 24, 168)

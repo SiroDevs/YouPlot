@@ -8,6 +8,7 @@ import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.entity.BeaconUploadPoint
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.domain.entity.StartPoint
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +80,25 @@ interface BeaconRemoteApi {
     suspend fun create(request: BeaconCreateRequest): BeaconCredentials
     suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?)
     suspend fun end(token: String, retentionHours: Int): Long?
+    suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int
+}
+
+// Drains one activity's eligible local beacon point queue.
+interface BeaconUploadRepo {
+    suspend fun flush(activityId: Long): BeaconFlushResult
+}
+
+// Reports why a beacon queue flush stopped.
+enum class BeaconFlushResult {
+    DRAINED,
+    WAITING_FOR_DELAY,
+    PAUSED,
+    ENDED,
+}
+
+// Schedules a durable drain when a live activity receives a point.
+interface BeaconFlushScheduler {
+    fun enqueue(activityId: Long)
 }
 
 // Stores capability credentials encrypted outside the Room database.

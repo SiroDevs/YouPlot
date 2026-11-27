@@ -1,6 +1,7 @@
 package com.you.plot.core.database.model
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.ForeignKey
 import androidx.room.Index
 
@@ -16,11 +17,18 @@ import androidx.room.Index
             onDelete = ForeignKey.CASCADE,
         )
     ],
-    indices = [Index(value = ["activityId", "recordedAtMillis"])],
+    indices = [
+        Index(value = ["activityId", "recordedAtMillis"]),
+        Index(value = ["beaconActivityId", "beaconSequence"], unique = true),
+        Index(value = ["beaconActivityId", "hidden", "uploadedAtMillis", "recordedAtMillis"]),
+    ],
 )
 data class TrackPointEntity(
     val activityId: Long,
     val sequence: Long,
+    val beaconActivityId: Long? = null,
+    val beaconSequence: Long? = null,
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
     val recordedAtMillis: Long,
     val latitude: Double,
     val longitude: Double,
