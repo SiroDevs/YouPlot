@@ -26,6 +26,10 @@ interface StartPointDao {
     @Query("SELECT * FROM start_points WHERE id = :id")
     suspend fun getById(id: Long): StartPointEntity?
 
+    // Loads saved locations that should remain private during beacon sharing.
+    @Query("SELECT * FROM start_points WHERE deletedAt IS NULL AND isPrivate = 1")
+    suspend fun getPrivacyZones(): List<StartPointEntity>
+
     /**
      * Looks up an existing start point at approximately the same location so the caller
      * can increment usage instead of creating duplicates. Uses a small lat/lng epsilon

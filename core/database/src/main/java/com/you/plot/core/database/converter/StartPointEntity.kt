@@ -9,7 +9,8 @@ fun StartPoint.toEntity() = StartPointEntity(
     latitude = position.latitude, longitude = position.longitude,
     countryCode = countryCode, usageCount = usageCount,
     lastUsedAt = lastUsedAt, createdAt = createdAt,
-    isFavorite = isFavorite, deletedAt = deletedAt,
+    isFavorite = isFavorite, isPrivate = isPrivate,
+    privacyRadiusM = privacyRadiusM, deletedAt = deletedAt,
 )
 
 fun StartPointEntity.toDomain() = StartPoint(
@@ -17,5 +18,6 @@ fun StartPointEntity.toDomain() = StartPoint(
     position = LatLng(latitude, longitude),
     countryCode = countryCode, usageCount = usageCount,
     lastUsedAt = lastUsedAt, createdAt = createdAt,
-    isFavorite = isFavorite, deletedAt = deletedAt,
+    isFavorite = isFavorite, isPrivate = isPrivate,
+    privacyRadiusM = privacyRadiusM, deletedAt = deletedAt,
 )

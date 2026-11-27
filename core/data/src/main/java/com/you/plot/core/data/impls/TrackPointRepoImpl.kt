@@ -2,7 +2,9 @@ package com.you.plot.core.data.impls
 
 import androidx.room.withTransaction
 import com.you.plot.core.common.entity.GeoFix
+import com.you.plot.core.data.privacy.PrivacyZoneFilter
 import com.you.plot.core.database.AppDatabase
+import com.you.plot.core.database.daos.StartPointDao
 import com.you.plot.core.database.model.TrackPointEntity
 import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.TrackPointRepo
@@ -11,20 +13,25 @@ import javax.inject.Inject
 // Persists complete service fixes in a per-activity sequence.
 class TrackPointRepoImpl @Inject constructor(
     private val database: AppDatabase,
+    private val startPointDao: StartPointDao,
     private val beaconFlushScheduler: BeaconFlushScheduler,
 ) : TrackPointRepo {
+    // Saves full-fidelity fixes and excludes privacy-zone points from beacon upload.
     override suspend fun record(activityId: Long, fix: GeoFix): Long {
         val sequence = database.withTransaction {
+            val hidden = PrivacyZoneFilter.shouldHide(fix, startPointDao.getPrivacyZones())
             val trackPoints = database.trackPointDao()
             val beacon = database.beaconDao().getByActivityId(activityId)
                 ?.takeIf { it.status == LIVE_STATUS }
             val activitySequence = trackPoints.getNextSequence(activityId)
-            val beaconSequence = if (beacon == null) null else trackPoints.getNextBeaconSequence(activityId)
+            val beaconSequence = if (beacon == null || hidden) null
+            else trackPoints.getNextBeaconSequence(activityId)
             val insertedId = trackPoints.insert(
                 fix.toEntity(activityId).copy(
                     sequence = activitySequence,
                     beaconActivityId = beaconSequence?.let { activityId },
                     beaconSequence = beaconSequence,
+                    hidden = hidden,
                 ),
             )
             check(insertedId != -1L) { "Track point sequence could not be saved." }

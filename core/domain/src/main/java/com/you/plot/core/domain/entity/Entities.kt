@@ -78,6 +78,8 @@ data class StartPoint(
     val lastUsedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isFavorite: Boolean = false,
+    val isPrivate: Boolean = false,
+    val privacyRadiusM: Int = 500,
     val deletedAt: Long? = null,
 )
 
