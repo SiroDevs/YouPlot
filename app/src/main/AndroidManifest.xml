@@ -66,12 +66,13 @@
             android:value="https://c317fbcf58a152e25b0018002963582e@o1365314.ingest.us.sentry.io/4511619906666496" />
 
         <meta-data
-            android:name="io.sentry.send-default-pii"
+            android:name="io.sentry.auto-init"
             android:value="false" />
 
         <meta-data
-            android:name="io.sentry.traces.user-interaction.enable"
-            android:value="true" />
+            android:name="io.sentry.send-default-pii"
+            android:value="false" />
+
         <meta-data
             android:name="io.sentry.attach-screenshot"
             android:value="false" />
@@ -81,7 +82,7 @@
 
         <meta-data
             android:name="io.sentry.traces.sample-rate"
-            android:value="0.1" />
+            android:value="0.0" />
         <meta-data
             android:name="io.sentry.logs.enabled"
             android:value="false" />
