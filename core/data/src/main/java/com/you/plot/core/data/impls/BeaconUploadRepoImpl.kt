@@ -8,6 +8,8 @@ import com.you.plot.core.domain.repos.BeaconFlushResult
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import com.you.plot.core.domain.repos.BeaconTokenStore
 import com.you.plot.core.domain.repos.BeaconUploadRepo
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,8 +21,14 @@ class BeaconUploadRepoImpl @Inject constructor(
     private val tokenStore: BeaconTokenStore,
     private val remoteApi: BeaconRemoteApi,
 ) : BeaconUploadRepo {
+    private val flushMutex = Mutex()
+
     // Sends eligible batches until none remain or the server pauses sharing.
-    override suspend fun flush(activityId: Long): BeaconFlushResult {
+    override suspend fun flush(activityId: Long): BeaconFlushResult = flushMutex.withLock {
+        flushPendingPoints(activityId)
+    }
+
+    private suspend fun flushPendingPoints(activityId: Long): BeaconFlushResult {
         val beacon = beaconDao.getByActivityId(activityId) ?: return BeaconFlushResult.ENDED
         if (beacon.status != LIVE_STATUS) return BeaconFlushResult.PAUSED
         val token = tokenStore.get(activityId)?.publishToken ?: return markEnded(activityId)

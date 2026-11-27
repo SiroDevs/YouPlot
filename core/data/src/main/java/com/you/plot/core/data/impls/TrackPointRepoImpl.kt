@@ -3,6 +3,7 @@ package com.you.plot.core.data.impls
 import androidx.room.withTransaction
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.entity.LatLng
+import com.you.plot.core.common.utils.TrackingLocationSamplingPolicy
 import com.you.plot.core.data.privacy.PrivacyZoneFilter
 import com.you.plot.core.database.AppDatabase
 import com.you.plot.core.database.daos.StartPointDao
@@ -44,7 +45,10 @@ class TrackPointRepoImpl @Inject constructor(
             activitySequence
         }
         if (database.beaconDao().getByActivityId(activityId)?.status == LIVE_STATUS) {
-            beaconFlushScheduler.enqueue(activityId)
+            beaconFlushScheduler.enqueue(
+                activityId,
+                TrackingLocationSamplingPolicy.uploadCadenceMillis(fix),
+            )
         }
         return sequence
     }

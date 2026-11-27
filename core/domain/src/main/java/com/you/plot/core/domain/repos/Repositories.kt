@@ -146,7 +146,7 @@ enum class BeaconFlushResult {
 
 // Schedules a durable drain when a live activity receives a point.
 interface BeaconFlushScheduler {
-    fun enqueue(activityId: Long)
+    fun enqueue(activityId: Long, initialDelayMs: Long = 0L)
 }
 
 // Stores capability credentials encrypted outside the Room database.

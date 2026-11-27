@@ -30,4 +30,27 @@ object TrackingLocationSamplingPolicy {
             else -> STATIONARY_INTERVAL_MS
         }
     }
+
+    // Selects a point batch flush cadence using the documented movement and battery bands.
+    fun uploadCadenceMillis(fix: GeoFix): Long {
+        if (fix.batteryPercent != null && fix.batteryPercent < LOW_BATTERY_PERCENT) {
+            return LOW_BATTERY_UPLOAD_CADENCE_MS
+        }
+
+        val speed = fix.speedMetersPerSecond
+            ?.takeIf { it.isFinite() && it >= 0f }
+            ?.toDouble()
+            ?: return MOVING_UPLOAD_CADENCE_MS
+
+        return when {
+            speed > MOVING_SPEED_METERS_PER_SECOND -> MOVING_UPLOAD_CADENCE_MS
+            speed > STATIONARY_SPEED_METERS_PER_SECOND -> SLOW_UPLOAD_CADENCE_MS
+            else -> STATIONARY_UPLOAD_CADENCE_MS
+        }
+    }
 }
+
+private const val MOVING_UPLOAD_CADENCE_MS = 10_000L
+private const val SLOW_UPLOAD_CADENCE_MS = 15_000L
+private const val STATIONARY_UPLOAD_CADENCE_MS = 30_000L
+private const val LOW_BATTERY_UPLOAD_CADENCE_MS = 30_000L

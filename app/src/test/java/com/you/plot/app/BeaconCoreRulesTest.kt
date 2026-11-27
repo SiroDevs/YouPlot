@@ -118,6 +118,40 @@ class BeaconCoreRulesTest {
         )))
     }
 
+    // Batches moving points every ten seconds to reduce realtime message volume.
+    @Test
+    fun samplingPolicyUsesMovingUploadCadence() {
+        assertEquals(10_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(0.0, 0.0, speed = 1f)))
+    }
+
+    // Batches walking points every fifteen seconds.
+    @Test
+    fun samplingPolicyUsesSlowUploadCadence() {
+        assertEquals(15_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(0.0, 0.0, speed = 0.5f)))
+    }
+
+    // Sends stationary heartbeats every thirty seconds.
+    @Test
+    fun samplingPolicyUsesStationaryUploadCadence() {
+        assertEquals(30_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(0.0, 0.0, speed = 0.1f)))
+    }
+
+    // Keeps low-battery uploads to a thirty-second cadence.
+    @Test
+    fun samplingPolicyUsesLowBatteryUploadCadence() {
+        assertEquals(30_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(
+            0.0, 0.0, speed = 3f, battery = 14,
+        )))
+    }
+
+    // Keeps the normal upload cadence at the configured low-battery boundary.
+    @Test
+    fun samplingPolicyUsesNormalUploadCadenceAtFifteenPercent() {
+        assertEquals(10_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(
+            0.0, 0.0, speed = 3f, battery = 15,
+        )))
+    }
+
     // Builds a realistic service location fix for rule checks.
     private fun fix(
         latitude: Double,

@@ -21,8 +21,8 @@ class WorkManagerBeaconFlushScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : BeaconFlushScheduler {
     // Keeps concurrent fixes coalesced into the same durable drain request.
-    override fun enqueue(activityId: Long) {
-        val request = OneTimeWorkRequestBuilder<BeaconFlushWorker>()
+    override fun enqueue(activityId: Long, initialDelayMs: Long) {
+        val requestBuilder = OneTimeWorkRequestBuilder<BeaconFlushWorker>()
             .setInputData(Data.Builder().putLong(INPUT_ACTIVITY_ID, activityId).build())
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
@@ -32,11 +32,11 @@ class WorkManagerBeaconFlushScheduler @Inject constructor(
                 WorkRequest.MIN_BACKOFF_MILLIS,
                 TimeUnit.MILLISECONDS,
             )
-            .build()
+        if (initialDelayMs > 0L) requestBuilder.setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK_NAME_PREFIX + activityId,
             ExistingWorkPolicy.KEEP,
-            request,
+            requestBuilder.build(),
         )
     }
 }
