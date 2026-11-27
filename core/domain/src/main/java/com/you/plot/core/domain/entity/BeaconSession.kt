@@ -1,0 +1,37 @@
+package com.you.plot.core.domain.entity
+
+// Defines the updateable states for a published beacon.
+enum class BeaconPublishStatus(val value: String) {
+    LIVE("live"),
+    PAUSED("paused"),
+}
+
+// Carries the viewer and owner options sent when a beacon is created.
+data class BeaconCreateRequest(
+    val alias: String,
+    val title: String? = null,
+    val sport: String? = null,
+    val chatMode: String = "viewers",
+    val showSpeed: Boolean = true,
+    val delaySeconds: Int = 0,
+    val route: Route? = null,
+)
+
+// Holds credentials returned once by beacon creation.
+data class BeaconCredentials(
+    val remoteId: String,
+    val slug: String,
+    val shareUrl: String,
+    val publishToken: String,
+    val expiresAtMillis: Long,
+)
+
+// Carries safe activity statistics exposed to beacon viewers.
+data class BeaconStats(
+    val distanceKm: Double,
+    val elapsedSeconds: Long,
+    val etaMillis: Long? = null,
+    val nextWaypoint: String? = null,
+    val planDay: Int? = null,
+    val planDays: Int? = null,
+)

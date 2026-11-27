@@ -13,9 +13,11 @@ dependencies {
 
     implementation(libs.androidx.compose.material)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.room.runtime)
     implementation(libs.play.services.location)
     implementation(libs.coroutines.play.services)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
+    implementation(libs.ktor.client.android)
     ksp(libs.androidx.hilt.compiler)
 }

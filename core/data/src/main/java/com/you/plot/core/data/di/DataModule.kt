@@ -6,12 +6,18 @@ import com.you.plot.core.data.impls.RouteRepoImpl
 import com.you.plot.core.data.impls.ActivityRepoImpl
 import com.you.plot.core.data.impls.StartPointRepoImpl
 import com.you.plot.core.data.impls.TrackPointRepoImpl
+import com.you.plot.core.data.impls.BeaconLifecycleRepoImpl
+import com.you.plot.core.data.network.BeaconApiImpl
+import com.you.plot.core.data.security.AndroidBeaconTokenStore
 import com.you.plot.core.domain.repos.LocationRepo
 import com.you.plot.core.domain.repos.PlanRepo
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.repos.ActivityRepo
 import com.you.plot.core.domain.repos.StartPointRepo
 import com.you.plot.core.domain.repos.TrackPointRepo
+import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.BeaconRemoteApi
+import com.you.plot.core.domain.repos.BeaconTokenStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -40,4 +46,16 @@ abstract class DataModule {
     // Binds local activity breadcrumbs to their database repository.
     @Binds @Singleton
     abstract fun bindTrackPointRepo(impl: TrackPointRepoImpl): TrackPointRepo
+
+    // Binds beacon lifecycle operations to the network and encrypted storage.
+    @Binds @Singleton
+    abstract fun bindBeaconLifecycleRepo(impl: BeaconLifecycleRepoImpl): BeaconLifecycleRepo
+
+    // Binds beacon Edge Function requests to Ktor.
+    @Binds @Singleton
+    abstract fun bindBeaconRemoteApi(impl: BeaconApiImpl): BeaconRemoteApi
+
+    // Binds capability credential storage to Android Keystore encryption.
+    @Binds @Singleton
+    abstract fun bindBeaconTokenStore(impl: AndroidBeaconTokenStore): BeaconTokenStore
 }

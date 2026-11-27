@@ -13,4 +13,14 @@ object AppConfigModule {
     @Provides
     @Named("osm_user_agent")
     fun provideOsmUserAgent(): String = BuildConfig.OsmUserAgent
+
+    // Provides the public Supabase project URL to beacon networking.
+    @Provides
+    @Named("supabase_url")
+    fun provideSupabaseUrl(): String = BuildConfig.SupabaseUrl
+
+    // Provides the public Supabase key used by Edge Function requests.
+    @Provides
+    @Named("supabase_anon_key")
+    fun provideSupabaseAnonKey(): String = BuildConfig.SupabaseAnonKey
 }

@@ -4,6 +4,10 @@ import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
+import com.you.plot.core.domain.entity.BeaconCreateRequest
+import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.core.domain.entity.StartPoint
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +64,28 @@ interface LocationRepo {
 interface TrackPointRepo {
     // Records a fix and returns its activity-local sequence.
     suspend fun record(activityId: Long, fix: GeoFix): Long
+}
+
+// Creates and updates the remote beacon while keeping its local state in sync.
+interface BeaconLifecycleRepo {
+    suspend fun create(activityId: Long, request: BeaconCreateRequest): BeaconCredentials
+    suspend fun getCredentials(activityId: Long): BeaconCredentials?
+    suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
+    suspend fun end(activityId: Long, retentionHours: Int)
+}
+
+// Calls the authenticated beacon Edge Functions.
+interface BeaconRemoteApi {
+    suspend fun create(request: BeaconCreateRequest): BeaconCredentials
+    suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?)
+    suspend fun end(token: String, retentionHours: Int): Long?
+}
+
+// Stores capability credentials encrypted outside the Room database.
+interface BeaconTokenStore {
+    suspend fun save(activityId: Long, credentials: BeaconCredentials)
+    suspend fun get(activityId: Long): BeaconCredentials?
+    suspend fun delete(activityId: Long)
 }
 
 interface StartPointRepo {

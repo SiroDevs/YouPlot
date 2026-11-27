@@ -1,0 +1,38 @@
+package com.you.plot.core.domain.usecase.tracker
+
+import com.you.plot.core.domain.entity.BeaconCreateRequest
+import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import javax.inject.Inject
+
+// Creates a remote beacon and stores its credentials locally.
+class CreateBeaconUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Returns the link details needed by the owner share flow.
+    suspend operator fun invoke(activityId: Long, request: BeaconCreateRequest): BeaconCredentials =
+        beaconLifecycleRepo.create(activityId, request)
+}
+
+// Updates a running beacon's visibility state and statistics.
+class SetBeaconStateUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Publishes the selected state for an active local beacon.
+    suspend operator fun invoke(
+        activityId: Long,
+        status: BeaconPublishStatus,
+        stats: BeaconStats? = null,
+    ) = beaconLifecycleRepo.setState(activityId, status, stats)
+}
+
+// Ends a beacon and applies the selected viewer retention window.
+class EndBeaconUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Ends remote sharing while keeping stored credentials for recovery.
+    suspend operator fun invoke(activityId: Long, retentionHours: Int = 24) =
+        beaconLifecycleRepo.end(activityId, retentionHours)
+}
