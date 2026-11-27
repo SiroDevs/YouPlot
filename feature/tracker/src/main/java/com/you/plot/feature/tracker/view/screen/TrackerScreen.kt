@@ -1,9 +1,6 @@
 package com.you.plot.feature.tracker.view.screen
 
-import android.Manifest
-import android.content.Context
 import android.content.Intent
-import android.location.LocationManager
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,7 +34,7 @@ import com.you.plot.feature.tracker.utils.vibrate
 import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.view.components.FullScreenStopReminder
 import com.you.plot.feature.tracker.view.components.TrackerActivePane
-import com.you.plot.feature.tracker.view.components.TrackerPermissionDialogs
+import com.you.plot.feature.tracker.view.components.TrackerPermissionGate
 import com.you.plot.feature.tracker.view.components.TrackerReadyPane
 import com.you.plot.feature.tracker.view.components.WaypointBottomSheet
 import com.you.plot.feature.tracker.viewmodel.TrackerViewModel
@@ -75,14 +72,6 @@ fun TrackerScreen(
         }
         Unit
     }
-    val fineLocationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> viewModel.onLocationPermissionResult(granted) }
-
-    LaunchedEffect(Unit) {
-        fineLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        viewModel.onLocationServicesResult(context.isLocationOn())
-    }
     LaunchedEffect(state.showFullScreenStopReminder) {
         if (state.showFullScreenStopReminder) vibrate(context)
     }
@@ -109,13 +98,18 @@ fun TrackerScreen(
         )
     }
 
-    TrackerPermissionDialogs(
-        showRationale = state.showPermissionRationale,
-        locationServicesEnabled = state.locationServicesEnabled,
+    TrackerPermissionGate(
+        isLoading = state.isLoading,
+        hasActiveActivity = state.activity != null,
         locationPermissionGranted = state.locationPermissionGranted,
-        onDismissRationale = viewModel::dismissPermissionRationale,
-        fineLocationLauncher = fineLocationLauncher,
-        context = context,
+        notificationPermissionGranted = state.notificationPermissionGranted,
+        locationServicesEnabled = state.locationServicesEnabled,
+        showPermissionRationale = state.showPermissionRationale,
+        onLocationPermissionResult = viewModel::onLocationPermissionResult,
+        onNotificationPermissionResult = viewModel::onNotificationPermissionResult,
+        onLocationServicesResult = viewModel::onLocationServicesResult,
+        onShowPermissionRationale = viewModel::showPermissionRationale,
+        onDismissPermissionRationale = viewModel::dismissPermissionRationale,
     )
     val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded)
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
@@ -148,9 +142,11 @@ fun TrackerScreen(
         if (activity == null) {
             TrackerReadyPane(
                 allPermissionsGranted = state.allPermissionsGranted,
+                needsRuntimePermissions = !state.locationPermissionGranted || !state.notificationPermissionGranted,
                 beaconSetupPreferences = state.beaconSetupPreferences,
                 onSaveBeaconSetupPreferences = viewModel::saveBeaconSetupPreferences,
                 onStart = viewModel::startActivity,
+                onRequestPermissions = viewModel::showPermissionRationale,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
@@ -205,6 +201,8 @@ fun TrackerScreen(
                 onSetBeaconGalleryEnabled = { enabled ->
                     viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.SetGalleryEnabled(enabled))
                 },
+                needsRuntimePermissions = !state.locationPermissionGranted || !state.notificationPermissionGranted,
+                onRequestPermissions = viewModel::showPermissionRationale,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -212,9 +210,3 @@ fun TrackerScreen(
 }
 
 private const val SHARE_CONTENT_TYPE = "text/plain"
-
-private fun Context.isLocationOn(): Boolean {
-    val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    return lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-        lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-}

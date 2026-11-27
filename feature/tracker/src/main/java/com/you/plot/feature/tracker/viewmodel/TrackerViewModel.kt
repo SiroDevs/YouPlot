@@ -112,6 +112,10 @@ class TrackerViewModel @Inject constructor(
     fun onLocationPermissionResult(granted: Boolean) {
         _state.update { it.copy(locationPermissionGranted = granted) }; _state.value.activity?.let(::startServiceWhenReady)
     }
+    // Stores notification permission state and resumes an active tracker when allowed.
+    fun onNotificationPermissionResult(granted: Boolean) {
+        _state.update { it.copy(notificationPermissionGranted = granted) }; _state.value.activity?.let(::startServiceWhenReady)
+    }
     fun onLocationServicesResult(enabled: Boolean) {
         _state.update { it.copy(locationServicesEnabled = enabled) }; _state.value.activity?.let(::startServiceWhenReady)
     }

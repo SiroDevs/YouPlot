@@ -1,6 +1,14 @@
 <resources>
     <string name="tracker_ready_title">Ready to start?</string>
-    <string name="tracker_waiting_for_permissions">Waiting for permissions…</string>
+    <string name="tracker_waiting_for_permissions">Allow location and notifications to start tracking.</string>
+    <string name="tracker_request_permissions">Allow tracking permissions</string>
+    <string name="tracker_permission_title">Location and notification permissions</string>
+    <string name="tracker_permission_message">YouPlot uses precise location to record your activity while tracking is active. The ongoing notification keeps tracking controls visible. Your location is shared with link holders only when you explicitly turn on Go Live.</string>
+    <string name="tracker_permission_continue">Continue</string>
+    <string name="tracker_permission_not_now">Not now</string>
+    <string name="tracker_location_services_title">Location services are off</string>
+    <string name="tracker_location_services_message">Turn on device location services before starting your activity.</string>
+    <string name="tracker_location_services_settings">Open location settings</string>
     <string name="tracker_start_activity">Start activity</string>
     <string name="beacon_start_with_activity">Share this activity live</string>
     <string name="beacon_prestart_link_preview">Your share link will be created when this activity starts.</string>

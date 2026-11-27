@@ -1,67 +1,60 @@
 package com.you.plot.feature.tracker.view.components
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import androidx.activity.result.ActivityResultLauncher
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.you.plot.feature.tracker.R
 
-/**
- * The two AlertDialogs the tracker shows around Android permissions — the
- * rationale before we request, and the "please turn location on" reminder when
- * services are off.
- */
+// Explains tracking permissions before opening Android's system prompts.
 @Composable
 fun TrackerPermissionDialogs(
     showRationale: Boolean,
     locationServicesEnabled: Boolean,
     locationPermissionGranted: Boolean,
     onDismissRationale: () -> Unit,
-    fineLocationLauncher: ActivityResultLauncher<String>,
-    context: Context,
+    onContinuePermissionRequest: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
 ) {
     if (showRationale) {
         AlertDialog(
             onDismissRequest = onDismissRationale,
-            icon = { Icon(Icons.Default.Warning, null) },
-            title = { Text("Permissions Required") },
-            text = {
-                Text(
-                    "YouPlot needs Location (precise + background) and Activity Recognition " +
-                        "permissions to track your activity. Please grant them and ensure " +
-                        "location services are on.",
-                )
-            },
+            title = { Text(stringResource(R.string.tracker_permission_title)) },
+            text = { Text(stringResource(R.string.tracker_permission_message)) },
             confirmButton = {
                 Button(onClick = {
                     onDismissRationale()
-                    fineLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                }) { Text("Grant") }
+                    onContinuePermissionRequest()
+                }) { Text(stringResource(R.string.tracker_permission_continue)) }
             },
             dismissButton = {
-                TextButton(onClick = onDismissRationale) { Text("Cancel") }
+                TextButton(onClick = onDismissRationale) {
+                    Text(stringResource(R.string.tracker_permission_not_now))
+                }
             },
         )
     }
 
-    if (!locationServicesEnabled && locationPermissionGranted) {
+    if (!showRationale && !locationServicesEnabled && locationPermissionGranted) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Location Services Off") },
-            text = { Text("Please enable location services to start tracking.") },
+            title = { Text(stringResource(R.string.tracker_location_services_title)) },
+            text = { Text(stringResource(R.string.tracker_location_services_message)) },
             confirmButton = {
-                Button(onClick = {
-                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-                }) { Text("Open Settings") }
+                Button(onClick = onOpenLocationSettings) {
+                    Text(stringResource(R.string.tracker_location_services_settings))
+                }
             },
         )
+    }
+}
+
+// Shows the explicit permission retry action on tracker screens.
+@Composable
+fun TrackerPermissionRequestButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(stringResource(R.string.tracker_request_permissions))
     }
 }

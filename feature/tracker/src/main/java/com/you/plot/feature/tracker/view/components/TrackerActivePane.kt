@@ -56,6 +56,8 @@ fun TrackerActivePane(
     onRefreshBeaconMedia: () -> Unit,
     onDeleteBeaconMedia: (String) -> Unit,
     onSetBeaconGalleryEnabled: (Boolean) -> Unit,
+    needsRuntimePermissions: Boolean,
+    onRequestPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -66,6 +68,7 @@ fun TrackerActivePane(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spacer(Modifier.height(4.dp))
+        if (needsRuntimePermissions) TrackerPermissionRequestButton(onRequestPermissions)
 
         TrackerMap(
             modifier = Modifier

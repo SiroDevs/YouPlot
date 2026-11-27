@@ -38,9 +38,11 @@ import com.you.plot.core.ui.beacon.BeaconSetupDialog
 @Composable
 fun TrackerReadyPane(
     allPermissionsGranted: Boolean,
+    needsRuntimePermissions: Boolean,
     beaconSetupPreferences: BeaconSetupPreferences,
     onSaveBeaconSetupPreferences: (BeaconSetupPreferences) -> Unit,
     onStart: (BeaconSetupPreferences?) -> Unit,
+    onRequestPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var shareWhenStarted by rememberSaveable { mutableStateOf(false) }
@@ -59,6 +61,9 @@ fun TrackerReadyPane(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (needsRuntimePermissions) {
+                TrackerPermissionRequestButton(onRequestPermissions)
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
