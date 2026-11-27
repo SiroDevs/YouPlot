@@ -1,0 +1,15 @@
+<resources>
+    <string name="dashboard_start_points">Start points</string>
+    <string name="dashboard_more_options">More options</string>
+    <string name="dashboard_settings">Settings</string>
+    <string name="dashboard_trash_bin">Trash Bin</string>
+    <string name="dashboard_watch_beacon">Watch a beacon</string>
+    <string name="dashboard_about">About YouPlot</string>
+    <string name="dashboard_help_feedback">Help &amp; Feedback</string>
+    <string name="dashboard_recent_routes">Recent Routes</string>
+    <string name="dashboard_view_all">View All</string>
+    <string name="dashboard_plans">Plans</string>
+    <string name="dashboard_no_upcoming_plans">No upcoming plans</string>
+    <string name="dashboard_no_past_plans">No past plans</string>
+    <string name="dashboard_no_plans">No plans yet — create one from a route</string>
+</resources>

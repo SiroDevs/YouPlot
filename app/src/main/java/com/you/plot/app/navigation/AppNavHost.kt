@@ -9,9 +9,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.you.plot.core.common.utils.Routes
 import com.you.plot.core.data.repos.ThemeRepo
+import com.you.plot.BuildConfig
 import com.you.plot.feature.dashboard.view.screen.DashboardScreen
 import com.you.plot.feature.extra.about.AboutScreen
 import com.you.plot.feature.extra.help.HelpFeedbackScreen
+import com.you.plot.feature.extra.beacon.BeaconViewerScreen
 import com.you.plot.feature.plan.planner.view.screen.PlannerScreen
 import com.you.plot.feature.plan.details.view.screen.PlanDetailScreen
 import com.you.plot.feature.plan.list.view.screen.PlanListScreen
@@ -51,6 +53,7 @@ fun AppNavHost(
                 onHelpFeedback = { navController.navigate(Routes.HELP_FEEDBACK) },
                 onStartPoints = { navController.navigate(Routes.START_POINT_LIST) },
                 onTrashBin = { navController.navigate(Routes.TRASH_BIN) },
+                onWatchBeacon = { navController.navigate(Routes.BEACON_VIEWER) },
             )
         }
 
@@ -205,6 +208,10 @@ fun AppNavHost(
 
         composable(Routes.HELP_FEEDBACK) {
             HelpFeedbackScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.BEACON_VIEWER) {
+            BeaconViewerScreen(webAppUrl = BuildConfig.YouPlotWebUrl, onBack = { navController.popBackStack() })
         }
     }
 }

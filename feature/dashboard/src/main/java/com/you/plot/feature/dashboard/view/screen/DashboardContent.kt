@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -29,11 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.you.plot.core.data.sample.samplePlans
-import com.you.plot.core.data.sample.sampleRoutes
-import com.you.plot.core.designsystem.theme.AppTheme
+import androidx.compose.ui.res.stringResource
+import com.you.plot.feature.dashboard.R
 import com.you.plot.core.ui.action.AppTopBar
 import com.you.plot.feature.dashboard.dashboard.utils.DashboardUiState
 import com.you.plot.feature.dashboard.dashboard.utils.PlanFilter
@@ -61,6 +58,7 @@ fun DashboardContent(
     onSetPlanFilter: (PlanFilter) -> Unit,
     onStartPoints: () -> Unit = {},
     onTrashBin: () -> Unit = {},
+    onWatchBeacon: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
@@ -71,31 +69,34 @@ fun DashboardContent(
                 title = "YouPlot",
                 actions = {
                     IconButton(onClick = onStartPoints) {
-                        Icon(Icons.Outlined.PinDrop, contentDescription = "Start points")
+                        Icon(Icons.Outlined.PinDrop, contentDescription = stringResource(R.string.dashboard_start_points))
                     }
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.dashboard_more_options))
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Settings") },
+                                text = { Text(stringResource(R.string.dashboard_settings)) },
                                 onClick = { menuExpanded = false; onSettings() },
                             )
                             DropdownMenuItem(
-                                text = { Text("Trash Bin") },
-//                                leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                                text = { Text(stringResource(R.string.dashboard_trash_bin)) },
                                 onClick = { menuExpanded = false; onTrashBin() },
                             )
                             DropdownMenuItem(
-                                text = { Text("About YouPlot") },
+                                text = { Text(stringResource(R.string.dashboard_watch_beacon)) },
+                                onClick = { menuExpanded = false; onWatchBeacon() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.dashboard_about)) },
                                 onClick = { menuExpanded = false; onAbout() },
                             )
                             DropdownMenuItem(
-                                text = { Text("Help & Feedback") },
+                                text = { Text(stringResource(R.string.dashboard_help_feedback)) },
                                 onClick = { menuExpanded = false; onHelpFeedback() },
                             )
                         }
@@ -144,8 +145,8 @@ fun DashboardContent(
                 item {
                     Spacer(Modifier.height(8.dp))
                     DashboardSectionHeader(
-                        title = "Recent Routes",
-                        actionLabel = "View All",
+                        title = stringResource(R.string.dashboard_recent_routes),
+                        actionLabel = stringResource(R.string.dashboard_view_all),
                         onAction = onViewAllRoutes,
                     )
                 }
@@ -160,8 +161,8 @@ fun DashboardContent(
 
             item {
                 DashboardSectionHeader(
-                    title = "Plans",
-                    actionLabel = "View All",
+                    title = stringResource(R.string.dashboard_plans),
+                    actionLabel = stringResource(R.string.dashboard_view_all),
                     onAction = onViewAllPlans,
                 )
                 PlanFilterRow(
@@ -181,9 +182,9 @@ fun DashboardContent(
                     ) {
                         Text(
                             when (state.planFilter) {
-                                PlanFilter.UPCOMING -> "No upcoming plans"
-                                PlanFilter.PAST -> "No past plans"
-                                else -> "No plans yet — create one from a route"
+                                PlanFilter.UPCOMING -> stringResource(R.string.dashboard_no_upcoming_plans)
+                                PlanFilter.PAST -> stringResource(R.string.dashboard_no_past_plans)
+                                else -> stringResource(R.string.dashboard_no_plans)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,33 +204,5 @@ fun DashboardContent(
 
             item { Spacer(Modifier.height(88.dp)) }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DashboardScreenPreview() {
-    AppTheme {
-        DashboardContent(
-            state = DashboardUiState(
-                recentRoutes = sampleRoutes,
-                plans = samplePlans,
-//                recentRoutes = emptyList(),
-//                plans = emptyList(),
-                planFilter = PlanFilter.ALL,
-                isLoading = false,
-            ),
-            onPlotRoute = {},
-            onViewAllRoutes = {},
-            onViewAllPlans = {},
-            onRouteClick = {},
-            onCreatePlan = {},
-            onPlanClick = {},
-            onStartTracking = {},
-            onSettings = {},
-            onAbout = {},
-            onHelpFeedback = {},
-            onSetPlanFilter = {},
-        )
     }
 }

@@ -1,0 +1,10 @@
+<resources>
+    <string name="beacon_viewer_title">Watch a beacon</string>
+    <string name="beacon_viewer_description">Paste a YouPlot live link to watch its route, location, chat, and photos in the app.</string>
+    <string name="beacon_viewer_link_label">Live beacon link</string>
+    <string name="beacon_viewer_link_placeholder">https://your-site/b/…</string>
+    <string name="beacon_viewer_open">Watch beacon</string>
+    <string name="beacon_viewer_invalid_link">Enter a valid YouPlot beacon link from the configured web app.</string>
+    <string name="beacon_viewer_missing_web_url">Set YOUPLOT_WEB_URL in local.properties or your build environment to enable beacon viewing.</string>
+    <string name="beacon_viewer_load_failed">This beacon could not be loaded. Check the link and your connection.</string>
+</resources>

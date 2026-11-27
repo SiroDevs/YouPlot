@@ -79,6 +79,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val ABOUT = "about"
     const val HELP_FEEDBACK = "help_feedback"
+    const val BEACON_VIEWER = "beacon/viewer"
 
     // Helpers — always use these in navController.navigate(), never build strings manually
     fun routeDetail(routeId: Long) = "route/detail/$routeId"

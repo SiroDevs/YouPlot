@@ -30,6 +30,7 @@ fun DashboardScreen(
     onHelpFeedback: () -> Unit,
     onStartPoints: () -> Unit = {},
     onTrashBin: () -> Unit = {},
+    onWatchBeacon: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     DashboardContent(
@@ -47,5 +48,6 @@ fun DashboardScreen(
         onSetPlanFilter = viewModel::setPlanFilter,
         onStartPoints = onStartPoints,
         onTrashBin = onTrashBin,
+        onWatchBeacon = onWatchBeacon,
     )
 }

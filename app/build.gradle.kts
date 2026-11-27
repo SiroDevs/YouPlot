@@ -52,6 +52,7 @@ android {
         buildConfigField("String", "OsmUserAgent", "\"${localProperties.getProperty("OSM_USER_AGENT") ?: ""}\"")
         buildConfigField("String", "SupabaseUrl", "\"${localProperties.getProperty("SUPABASE_URL") ?: ""}\"")
         buildConfigField("String", "SupabaseAnonKey", "\"${localProperties.getProperty("SUPABASE_ANON_KEY") ?: ""}\"")
+        buildConfigField("String", "YouPlotWebUrl", "\"${localProperties.getProperty("YOUPLOT_WEB_URL") ?: ""}\"")
     }
 
     signingConfigs {
