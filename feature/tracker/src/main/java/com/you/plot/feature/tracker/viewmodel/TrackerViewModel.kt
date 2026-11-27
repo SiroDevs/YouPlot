@@ -100,15 +100,10 @@ class TrackerViewModel @Inject constructor(
         return activity.waypointProgress.firstOrNull { it.waypoint.id == pendingId }
     }
 
-    private fun startServiceWhenReady(activity: ActivityActivity) {
-        if (activity.status != ActivityStatus.IN_PROGRESS || !_state.value.allPermissionsGranted) return
-        runCatching { trackingServiceController.start(activity.id) }
-            .onFailure { error -> _state.update { it.copy(error = error.message) } }
-    }
+    private fun startServiceWhenReady(activity: ActivityActivity) =
+        trackingServiceController.startWhenReady(activity, _state.value.allPermissionsGranted)
+            ?.onFailure { error -> _state.update { it.copy(error = error.message) } }
 
-    private fun sendServiceAction(action: String) {
-        trackingServiceController.send(action)
-    }
     fun onLocationPermissionResult(granted: Boolean) {
         _state.update { it.copy(locationPermissionGranted = granted) }; _state.value.activity?.let(::startServiceWhenReady)
     }
@@ -147,20 +142,20 @@ class TrackerViewModel @Inject constructor(
     fun onStopAcknowledged() {
         dismissedStopWaypointId = _state.value.pendingStopWaypoint?.waypoint?.id
         _state.update { it.copy(pendingStopWaypoint = null, showFullScreenStopReminder = false) }
-        sendServiceAction(TrackingService.ACTION_ACKNOWLEDGE_STOP)
+        trackingServiceController.send(TrackingService.ACTION_ACKNOWLEDGE_STOP)
     }
 
     fun onStopIgnored() {
         dismissedStopWaypointId = _state.value.pendingStopWaypoint?.waypoint?.id
         _state.update { it.copy(pendingStopWaypoint = null, showFullScreenStopReminder = false) }
-        sendServiceAction(TrackingService.ACTION_IGNORE_STOP)
+        trackingServiceController.send(TrackingService.ACTION_IGNORE_STOP)
     }
 
-    fun pauseActivity() = sendServiceAction(TrackingService.ACTION_PAUSE)
+    fun pauseActivity() = trackingServiceController.send(TrackingService.ACTION_PAUSE)
 
-    fun resumeActivity() = sendServiceAction(TrackingService.ACTION_RESUME)
+    fun resumeActivity() = trackingServiceController.send(TrackingService.ACTION_RESUME)
 
-    fun completeActivity() = sendServiceAction(TrackingService.ACTION_STOP)
+    fun completeActivity() = trackingServiceController.send(TrackingService.ACTION_STOP)
 
     // Saves the owner's reusable live-sharing preferences.
     fun saveBeaconSetupPreferences(preferences: BeaconSetupPreferences) {

@@ -3,6 +3,8 @@ package com.you.plot.feature.tracker.viewmodel
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.you.plot.core.common.entity.ActivityStatus
+import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.feature.tracker.service.TrackingService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -18,6 +20,12 @@ class TrackerServiceController @Inject constructor(
             putExtra(TrackingService.EXTRA_SESSION_ID, activityId)
         }
         ContextCompat.startForegroundService(context, intent)
+    }
+
+    // Starts an in-progress activity only after required permissions are granted.
+    fun startWhenReady(activity: ActivityActivity, permissionsGranted: Boolean): Result<Unit>? {
+        if (activity.status != ActivityStatus.IN_PROGRESS || !permissionsGranted) return null
+        return runCatching { start(activity.id) }
     }
 
     // Sends a pause, resume, stop, or waypoint reminder action.
