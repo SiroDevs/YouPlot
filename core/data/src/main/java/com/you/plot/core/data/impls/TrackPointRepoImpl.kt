@@ -2,6 +2,7 @@ package com.you.plot.core.data.impls
 
 import androidx.room.withTransaction
 import com.you.plot.core.common.entity.GeoFix
+import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.data.privacy.PrivacyZoneFilter
 import com.you.plot.core.database.AppDatabase
 import com.you.plot.core.database.daos.StartPointDao
@@ -16,6 +17,11 @@ class TrackPointRepoImpl @Inject constructor(
     private val startPointDao: StartPointDao,
     private val beaconFlushScheduler: BeaconFlushScheduler,
 ) : TrackPointRepo {
+    override suspend fun getLatestUploadedPoint(activityId: Long): LatLng? =
+        database.trackPointDao().getLatestUploadedPoint(activityId)?.let {
+            LatLng(it.latitude, it.longitude)
+        }
+
     // Saves full-fidelity fixes and excludes privacy-zone points from beacon upload.
     override suspend fun record(activityId: Long, fix: GeoFix): Long {
         val sequence = database.withTransaction {

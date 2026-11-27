@@ -8,6 +8,8 @@ import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconMediaItem
+import com.you.plot.core.domain.entity.BeaconPhotoUpload
 import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
@@ -68,6 +70,7 @@ interface LocationRepo {
 interface TrackPointRepo {
     // Records a fix and returns its activity-local sequence.
     suspend fun record(activityId: Long, fix: GeoFix): Long
+    suspend fun getLatestUploadedPoint(activityId: Long): LatLng?
 }
 
 // Creates and updates the remote beacon while keeping its local state in sync.
@@ -101,6 +104,28 @@ interface BeaconChatRepo {
     suspend fun sendMessage(activityId: Long, body: String): BeaconChatMessage
     suspend fun moderate(activityId: Long, messageId: String, action: String)
     suspend fun setMode(activityId: Long, mode: BeaconChatMode)
+}
+
+// Keeps owner photo uploads and gallery moderation behind encrypted credentials.
+interface BeaconMediaRepo {
+    suspend fun getMedia(activityId: Long): List<BeaconMediaItem>
+    suspend fun upload(activityId: Long, photo: BeaconPhotoUpload): BeaconMediaItem
+    suspend fun delete(activityId: Long, mediaId: String)
+    suspend fun setGalleryEnabled(activityId: Long, enabled: Boolean)
+}
+
+// Calls signed media upload and owner moderation endpoints.
+interface BeaconMediaRemoteApi {
+    suspend fun getMedia(slug: String): List<BeaconMediaItem>
+    suspend fun upload(
+        token: String,
+        slug: String,
+        photo: BeaconPhotoUpload,
+        latitude: Double?,
+        longitude: Double?,
+    ): BeaconMediaItem
+    suspend fun delete(token: String, slug: String, mediaId: String)
+    suspend fun setGalleryEnabled(token: String, slug: String, enabled: Boolean)
 }
 
 // Drains one activity's eligible local beacon point queue.

@@ -18,6 +18,7 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconMediaItem
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 
 // Wires the live map, activity controls, and beacon sharing actions together.
@@ -42,6 +43,15 @@ fun TrackerActivePane(
     onSendBeaconChatMessage: (String) -> Unit,
     onModerateBeaconChat: (String, String) -> Unit,
     onSetBeaconChatMode: (BeaconChatMode) -> Unit,
+    beaconMedia: List<BeaconMediaItem>,
+    isBeaconMediaLoading: Boolean,
+    isBeaconMediaUploading: Boolean,
+    beaconMediaError: String?,
+    onPickBeaconPhoto: () -> Unit,
+    onTakeBeaconPhoto: () -> Unit,
+    onRefreshBeaconMedia: () -> Unit,
+    onDeleteBeaconMedia: (String) -> Unit,
+    onSetBeaconGalleryEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -96,6 +106,18 @@ fun TrackerActivePane(
                 onSend = onSendBeaconChatMessage,
                 onModerate = onModerateBeaconChat,
                 onSetMode = onSetBeaconChatMode,
+            )
+            BeaconOwnerGalleryControls(
+                beacon = currentBeacon,
+                media = beaconMedia,
+                isLoading = isBeaconMediaLoading,
+                isUploading = isBeaconMediaUploading,
+                error = beaconMediaError,
+                onPickPhoto = onPickBeaconPhoto,
+                onTakePhoto = onTakeBeaconPhoto,
+                onRefresh = onRefreshBeaconMedia,
+                onDelete = onDeleteBeaconMedia,
+                onSetGalleryEnabled = onSetBeaconGalleryEnabled,
             )
         }
 

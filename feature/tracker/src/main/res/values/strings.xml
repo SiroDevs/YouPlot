@@ -65,4 +65,17 @@
     <string name="beacon_chat_owner">You</string>
     <string name="beacon_chat_action_failed">Couldn’t update chat. Check your connection and try again.</string>
     <string name="beacon_chat_unavailable">Chat is temporarily unavailable.</string>
+    <string name="beacon_gallery_title">Photo gallery</string>
+    <string name="beacon_gallery_visibility">Show gallery to viewers</string>
+    <string name="beacon_gallery_choose_photo">Choose photo</string>
+    <string name="beacon_gallery_take_photo">Take photo</string>
+    <string name="beacon_gallery_uploading">Preparing and uploading photo…</string>
+    <string name="beacon_gallery_retry">Try again</string>
+    <string name="beacon_gallery_photo">Photo</string>
+    <string name="beacon_gallery_delete">Delete</string>
+    <string name="beacon_gallery_delete_title">Delete this photo?</string>
+    <string name="beacon_gallery_delete_message">This removes the photo from the beacon gallery.</string>
+    <string name="beacon_gallery_cancel">Cancel</string>
+    <string name="beacon_gallery_empty">No photos yet.</string>
+    <string name="beacon_media_action_failed">Couldn’t update the photo gallery. Check your connection and try again.</string>
 </resources>

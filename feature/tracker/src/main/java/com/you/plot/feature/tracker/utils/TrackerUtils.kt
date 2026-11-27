@@ -9,6 +9,7 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconMediaItem
 import com.you.plot.core.domain.entity.WaypointProgress
 
 // Holds the non-secret link and sharing state shown during tracking.
@@ -18,6 +19,7 @@ data class TrackerBeaconUiState(
     val showSpeed: Boolean,
     val delaySeconds: Int,
     val chatMode: BeaconChatMode,
+    val galleryEnabled: Boolean,
 ) {
     val publishStatus: BeaconPublishStatus?
         get() = when (status) {
@@ -34,6 +36,10 @@ data class TrackerUiState(
     val beaconChatMessages: List<BeaconChatMessage> = emptyList(),
     val isBeaconChatLoading: Boolean = false,
     val beaconChatError: String? = null,
+    val beaconMedia: List<BeaconMediaItem> = emptyList(),
+    val isBeaconMediaLoading: Boolean = false,
+    val isBeaconMediaUploading: Boolean = false,
+    val beaconMediaError: String? = null,
     val isLoading: Boolean = true,
     // Permission flow (spec §3.1)
     val locationPermissionGranted: Boolean = false,

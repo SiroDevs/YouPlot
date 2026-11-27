@@ -33,6 +33,29 @@ data class BeaconLocalState(
     val showSpeed: Boolean,
     val delaySeconds: Int,
     val chatMode: String,
+    val galleryEnabled: Boolean,
+)
+
+// Holds safe metadata for one broadcaster photo.
+data class BeaconMediaItem(
+    val id: String,
+    val mime: String,
+    val bytes: Int,
+    val width: Int,
+    val height: Int,
+    val latitude: Double?,
+    val longitude: Double?,
+    val caption: String?,
+    val takenAt: String?,
+    val createdAt: String,
+)
+
+// Carries an EXIF-free JPEG ready for the private Storage bucket.
+data class BeaconPhotoUpload(
+    val bytes: ByteArray,
+    val width: Int,
+    val height: Int,
+    val takenAt: String?,
 )
 
 // Carries safe activity statistics exposed to beacon viewers.

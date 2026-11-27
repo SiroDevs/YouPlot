@@ -47,6 +47,11 @@ interface TrackPointDao {
     )
     suspend fun markUploaded(activityId: Long, sequences: List<Long>, uploadedAtMillis: Long)
 
+    // Finds a public beacon point for photo pinning after the server confirms upload.
+    @Query("SELECT * FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 " +
+        "AND uploadedAtMillis IS NOT NULL ORDER BY uploadedAtMillis DESC LIMIT 1")
+    suspend fun getLatestUploadedPoint(activityId: Long): TrackPointEntity?
+
     // Removes breadcrumbs belonging to an activity.
     @Query("DELETE FROM track_points WHERE activityId = :activityId")
     suspend fun deleteForActivity(activityId: Long)

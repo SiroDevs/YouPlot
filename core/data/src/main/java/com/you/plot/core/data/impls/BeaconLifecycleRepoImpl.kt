@@ -58,6 +58,7 @@ class BeaconLifecycleRepoImpl @Inject constructor(
                     showSpeed = it.showSpeed,
                     delaySeconds = it.delaySeconds,
                     chatMode = it.chatMode,
+                    galleryEnabled = it.galleryEnabled,
                 )
             }
         }
@@ -100,5 +101,6 @@ private fun BeaconCredentials.toEntity(activityId: Long, request: BeaconCreateRe
     showSpeed = request.showSpeed,
     delaySeconds = request.delaySeconds,
     chatMode = request.chatMode,
+    galleryEnabled = true,
 )
 

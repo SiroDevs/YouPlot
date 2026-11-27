@@ -4,8 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
+import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +23,8 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,6 +41,9 @@ import com.you.plot.feature.tracker.view.components.TrackerPermissionDialogs
 import com.you.plot.feature.tracker.view.components.TrackerReadyPane
 import com.you.plot.feature.tracker.view.components.WaypointBottomSheet
 import com.you.plot.feature.tracker.viewmodel.TrackerViewModel
+import com.you.plot.feature.tracker.viewmodel.TrackerBeaconGalleryEvent
+import java.io.File
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +53,29 @@ fun TrackerScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val cameraPhotoUri = remember { mutableStateOf<Uri?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Upload(it)) }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val uri = cameraPhotoUri.value
+        if (captured && uri != null) {
+            viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Upload(uri, deleteAfterUpload = true))
+        } else if (uri != null) {
+            context.contentResolver.delete(uri, null, null)
+        }
+        cameraPhotoUri.value = null
+    }
+    val takePhoto: () -> Unit = {
+        val directory = File(context.cacheDir, "beacon-media").apply { mkdirs() }
+        val file = File(directory, "${UUID.randomUUID()}.jpg")
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file).also { uri ->
+            cameraPhotoUri.value = uri
+            cameraLauncher.launch(uri)
+        }
+        Unit
+    }
 
     val fineLocationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -158,6 +189,21 @@ fun TrackerScreen(
                 onSendBeaconChatMessage = viewModel::sendBeaconChatMessage,
                 onModerateBeaconChat = viewModel::moderateBeaconChat,
                 onSetBeaconChatMode = viewModel::setBeaconChatMode,
+                beaconMedia = state.beaconMedia,
+                isBeaconMediaLoading = state.isBeaconMediaLoading,
+                isBeaconMediaUploading = state.isBeaconMediaUploading,
+                beaconMediaError = state.beaconMediaError,
+                onPickBeaconPhoto = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onTakeBeaconPhoto = takePhoto,
+                onRefreshBeaconMedia = { viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Refresh) },
+                onDeleteBeaconMedia = { id ->
+                    viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Delete(id))
+                },
+                onSetBeaconGalleryEnabled = { enabled ->
+                    viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.SetGalleryEnabled(enabled))
+                },
                 modifier = Modifier.padding(padding),
             )
         }

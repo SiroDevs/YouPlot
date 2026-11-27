@@ -37,7 +37,7 @@ import com.you.plot.core.database.model.WaypointEntity
         BeaconEntity::class,
         WaypointEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -153,6 +153,13 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE beacons ADD COLUMN chatMode TEXT NOT NULL DEFAULT 'viewers'")
+            }
+        }
+
+        // Adds local gallery visibility without changing existing beacons.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE beacons ADD COLUMN galleryEnabled INTEGER NOT NULL DEFAULT 1")
             }
         }
     }

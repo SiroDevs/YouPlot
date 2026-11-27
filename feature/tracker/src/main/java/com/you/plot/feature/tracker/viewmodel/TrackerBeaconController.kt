@@ -40,6 +40,7 @@ class TrackerBeaconController @Inject constructor(
                     delaySeconds = state.delaySeconds,
                     chatMode = BeaconChatMode.entries.firstOrNull { it.value == state.chatMode }
                         ?: BeaconChatMode.VIEWERS,
+                    galleryEnabled = state.galleryEnabled,
                 )
             }
         }

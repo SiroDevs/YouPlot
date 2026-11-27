@@ -28,4 +28,5 @@ data class BeaconEntity(
     val showSpeed: Boolean,
     val delaySeconds: Int,
     @ColumnInfo(defaultValue = "'viewers'") val chatMode: String,
+    @ColumnInfo(defaultValue = "1") val galleryEnabled: Boolean = true,
 )
