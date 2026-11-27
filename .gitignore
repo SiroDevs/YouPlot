@@ -62,6 +62,9 @@ key.properties
 **/*.keystore
 **/*.jks
 keystore/
+app/keystore/
+**/signing-secrets.env
+**/upload_certificate.pem
 google-services.json
 
 keys*.json

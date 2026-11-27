@@ -67,12 +67,6 @@ class TrackerViewModel @Inject constructor(
     fun onLocationPermissionResult(granted: Boolean) =
         _state.update { it.copy(locationPermissionGranted = granted) }
 
-    fun onBackgroundLocationResult(granted: Boolean) =
-        _state.update { it.copy(backgroundLocationGranted = granted) }
-
-    fun onActivityRecognitionResult(granted: Boolean) =
-        _state.update { it.copy(activityRecognitionGranted = granted) }
-
     fun onLocationServicesResult(enabled: Boolean) =
         _state.update { it.copy(locationServicesEnabled = enabled) }
 

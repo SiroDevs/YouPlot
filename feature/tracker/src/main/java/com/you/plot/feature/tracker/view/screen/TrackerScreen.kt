@@ -3,7 +3,6 @@ package com.you.plot.feature.tracker.view.screen
 import android.Manifest
 import android.content.Context
 import android.location.LocationManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -48,23 +47,8 @@ fun TrackerScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> viewModel.onLocationPermissionResult(granted) }
 
-    val backgroundLocationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> viewModel.onBackgroundLocationResult(granted) }
-
-    val activityRecognitionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> viewModel.onActivityRecognitionResult(granted) }
-
     LaunchedEffect(Unit) {
         fineLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            activityRecognitionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-        } else {
-            viewModel.onBackgroundLocationResult(true)
-            viewModel.onActivityRecognitionResult(true)
-        }
         viewModel.onLocationServicesResult(context.isLocationOn())
     }
 

@@ -13,8 +13,6 @@ data class TrackerUiState(
     val isLoading: Boolean = true,
     // Permission flow (spec §3.1)
     val locationPermissionGranted: Boolean = false,
-    val backgroundLocationGranted: Boolean = false,
-    val activityRecognitionGranted: Boolean = false,
     val locationServicesEnabled: Boolean = false,
     val showPermissionRationale: Boolean = false,
     // Stop reminder (spec §3.4) — full-screen flag
@@ -24,7 +22,7 @@ data class TrackerUiState(
     val error: String? = null,
 ) {
     val allPermissionsGranted: Boolean
-        get() = locationPermissionGranted && backgroundLocationGranted && locationServicesEnabled
+        get() = locationPermissionGranted && locationServicesEnabled
 
     // Convenience shorthands for the UI
     val nextUnreachedWaypoint: WaypointProgress?

@@ -5,8 +5,8 @@
     <!-- Location permissions -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-<!--    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />-->
-<!--    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />-->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -67,24 +67,24 @@
 
         <meta-data
             android:name="io.sentry.send-default-pii"
-            android:value="true" />
+            android:value="false" />
 
         <meta-data
             android:name="io.sentry.traces.user-interaction.enable"
             android:value="true" />
         <meta-data
             android:name="io.sentry.attach-screenshot"
-            android:value="true" />
+            android:value="false" />
         <meta-data
             android:name="io.sentry.attach-view-hierarchy"
-            android:value="true" />
+            android:value="false" />
 
         <meta-data
             android:name="io.sentry.traces.sample-rate"
-            android:value="1.0" />
+            android:value="0.1" />
         <meta-data
             android:name="io.sentry.logs.enabled"
-            android:value="true" />
+            android:value="false" />
     </application>
 
 </manifest>
