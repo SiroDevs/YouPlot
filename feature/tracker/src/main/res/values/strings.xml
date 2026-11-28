@@ -52,6 +52,8 @@
     <string name="tracking_notification_share_beacon">Share link</string>
     <string name="tracking_notification_stop_beacon">Stop sharing</string>
     <string name="beacon_notification_title">Live sharing</string>
+    <string name="beacon_notification_reminder_channel">Live sharing reminders</string>
+    <string name="beacon_notification_live_reminder">Your beacon has been live for 4 hours. Stop sharing if you’re finished.</string>
     <string name="beacon_notification_reply_sent">Quick reply sent.</string>
     <string name="beacon_notification_reply_failed">Couldn’t send reply. Check your connection and try again.</string>
     <string name="tracker_activity_title">Activity</string>

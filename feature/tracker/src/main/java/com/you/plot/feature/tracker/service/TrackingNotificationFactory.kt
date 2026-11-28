@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.you.plot.core.common.utils.NotifConstants
 import com.you.plot.core.database.daos.BeaconDao
+import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.feature.tracker.R
 import java.text.DateFormat
 import java.util.Date
@@ -25,10 +26,12 @@ class TrackingNotificationFactory(
     private val beaconDao: BeaconDao,
 ) {
     private val beaconNotifications = BeaconNotificationFactory(context)
+    private val liveReminderScheduler = BeaconLiveReminderScheduler(context)
     @Volatile private var beaconStatus: String? = null
     @Volatile private var beaconChatMode: String? = null
     @Volatile private var activityId: Long? = null
     private var beaconObservation: Job? = null
+    private var reminderPlanId: Long? = null
 
     // Observes beacon lifecycle state and refreshes notification actions.
     fun observeBeacon(activityId: Long, scope: CoroutineScope) {
@@ -36,6 +39,7 @@ class TrackingNotificationFactory(
         this.activityId = activityId
         beaconObservation = scope.launch {
             beaconDao.observeByActivityId(activityId).collect { beacon ->
+                updateLiveReminder(activityId, beacon)
                 beaconStatus = beacon?.status
                 beaconChatMode = beacon?.chatMode
                 showBeaconStatus(beaconStatus)
@@ -50,6 +54,23 @@ class TrackingNotificationFactory(
         beaconStatus = null
         beaconChatMode = null
         activityId = null
+    }
+
+    private fun updateLiveReminder(activityId: Long, beacon: BeaconEntity?) {
+        val previousPlanId = reminderPlanId
+        if (beacon?.status == LIVE_BEACON_STATUS) {
+            if (previousPlanId != null && previousPlanId != beacon.planId) {
+                liveReminderScheduler.cancel(previousPlanId)
+            }
+            if (beaconStatus != LIVE_BEACON_STATUS || previousPlanId != beacon.planId) {
+                liveReminderScheduler.schedule(beacon.planId, activityId)
+            }
+            reminderPlanId = beacon.planId
+            return
+        }
+
+        (beacon?.planId ?: previousPlanId)?.let(liveReminderScheduler::cancel)
+        reminderPlanId = null
     }
 
     // Creates the low-importance channel used by both tracking notices.

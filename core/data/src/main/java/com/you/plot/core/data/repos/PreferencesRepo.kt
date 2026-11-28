@@ -56,7 +56,7 @@ class PreferencesRepo @Inject constructor(
         set(value) = prefs.edit { putInt(PrefConstants.BEACON_DELAY_SECONDS, value) }
 
     var beaconExpiresInHours: Int
-        get() = prefs.getInt(PrefConstants.BEACON_EXPIRES_IN_HOURS, 24).coerceIn(1, 168)
+        get() = prefs.getInt(PrefConstants.BEACON_EXPIRES_IN_HOURS, 12).coerceIn(1, 168)
         set(value) = prefs.edit { putInt(PrefConstants.BEACON_EXPIRES_IN_HOURS, value.coerceIn(1, 168)) }
 
     var beaconShowSpeed: Boolean

@@ -1,9 +1,11 @@
 package com.you.plot.feature.tracker.service
 
 import android.app.NotificationManager
+import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.you.plot.core.common.utils.NotifConstants
 import com.you.plot.feature.tracker.R
@@ -13,6 +15,7 @@ import com.you.plot.feature.tracker.view.screen.BeaconShareActivity
 internal class BeaconNotificationFactory(private val context: Context) {
     // Shows share, stop and optional quick-reply actions within Android's action limit.
     fun show(activityId: Long, status: String, chatMode: String?) {
+        if (status != LIVE_STATUS) dismissReminder()
         if (status !in ACTIVE_BEACON_STATUSES) {
             dismiss()
             return
@@ -40,10 +43,45 @@ internal class BeaconNotificationFactory(private val context: Context) {
             .notify(NotifConstants.NOTIF_BEACON_ID, notification.build())
     }
 
+    // Reminds the owner to review a beacon that has remained live for several hours.
+    fun showLiveReminder(activityId: Long) {
+        createReminderChannel()
+        val notification = NotificationCompat.Builder(context, NotifConstants.CHANNEL_BEACON_REMINDER_ID)
+            .setContentTitle(context.getString(R.string.beacon_notification_title))
+            .setContentText(context.getString(R.string.beacon_notification_live_reminder))
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                context.getString(R.string.tracking_notification_stop_beacon),
+                stopIntent(activityId),
+            )
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NotifConstants.NOTIF_BEACON_REMINDER_ID, notification)
+    }
+
     // Removes the companion notice after sharing ends or local beacon state is removed.
     fun dismiss() {
         context.getSystemService(NotificationManager::class.java)
             .cancel(NotifConstants.NOTIF_BEACON_ID)
+        dismissReminder()
+    }
+
+    private fun dismissReminder() {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(NotifConstants.NOTIF_BEACON_REMINDER_ID)
+    }
+
+    private fun createReminderChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val channel = NotificationChannel(
+            NotifConstants.CHANNEL_BEACON_REMINDER_ID,
+            context.getString(R.string.beacon_notification_reminder_channel),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     // Opens the system sharesheet without placing the share URL in notification data.

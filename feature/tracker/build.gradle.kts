@@ -12,6 +12,9 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:domain"))
     implementation(libs.androidx.foundation)
+    implementation(libs.androidx.hilt.work)
     implementation(libs.play.services.location)
     implementation(libs.osmdroid.android)
+    implementation(libs.androidx.work.runtime)
+    ksp(libs.androidx.hilt.compiler)
 }

@@ -40,7 +40,7 @@ fun BeaconSetupDialog(
     }
     var showSpeed by rememberSaveable(initialPreferences.showSpeed) { mutableStateOf(initialPreferences.showSpeed) }
     var expiresInHours by rememberSaveable(initialPreferences.expiresInHours) {
-        mutableStateOf(initialPreferences.expiresInHours.takeIf { it in EXPIRY_OPTIONS } ?: 24)
+        mutableStateOf(initialPreferences.expiresInHours.takeIf { it in EXPIRY_OPTIONS } ?: 12)
     }
     var chatMode by rememberSaveable(initialPreferences.chatMode.value) {
         mutableStateOf(initialPreferences.chatMode.value)

@@ -5,6 +5,6 @@ data class BeaconSetupPreferences(
     val alias: String = "",
     val delaySeconds: Int = 0,
     val showSpeed: Boolean = true,
-    val expiresInHours: Int = 24,
+    val expiresInHours: Int = 12,
     val chatMode: BeaconChatMode = BeaconChatMode.MEMBERS,
 )
