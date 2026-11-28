@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +38,7 @@ import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 import java.time.Instant
 import java.util.Date
 
-// Shows owner upload, visibility, and photo deletion controls.
+// Shows owner photo upload and deletion controls.
 @Composable
 fun BeaconOwnerGalleryControls(
     beacon: TrackerBeaconUiState,
@@ -51,7 +50,6 @@ fun BeaconOwnerGalleryControls(
     onTakePhoto: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: (String) -> Unit,
-    onSetGalleryEnabled: (Boolean) -> Unit,
 ) {
     var deleteId by remember { mutableStateOf<String?>(null) }
     Surface(
@@ -62,11 +60,7 @@ fun BeaconOwnerGalleryControls(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.beacon_gallery_title), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.beacon_gallery_visibility), Modifier.weight(1f))
-                Switch(checked = beacon.galleryEnabled, onCheckedChange = onSetGalleryEnabled)
-            }
-            if (beacon.galleryEnabled && beacon.status != "ended") {
+            if (beacon.status != "ended") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPickPhoto, enabled = !isUploading) {
                         Text(stringResource(R.string.beacon_gallery_choose_photo))
@@ -93,7 +87,7 @@ fun BeaconOwnerGalleryControls(
                     }
                 }
             }
-            if (!isLoading && media.isEmpty() && error == null && beacon.galleryEnabled) {
+            if (!isLoading && media.isEmpty() && error == null) {
                 Text(stringResource(R.string.beacon_gallery_empty), style = MaterialTheme.typography.bodySmall)
             }
         }

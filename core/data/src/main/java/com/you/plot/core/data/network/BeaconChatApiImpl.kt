@@ -2,27 +2,29 @@ package com.you.plot.core.data.network
 
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.repos.AccountSessionProvider
 import com.you.plot.core.domain.repos.BeaconChatRemoteApi
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import java.net.URI
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Calls the owner chat and moderation functions with the encrypted beacon token.
+// Reads public chat history and sends account-authorized owner chat actions.
 @Singleton
 class BeaconChatApiImpl @Inject constructor(
     private val httpClient: HttpClient,
+    private val sessionProvider: AccountSessionProvider,
     @param:Named("supabase_url") private val supabaseUrl: String,
     @param:Named("supabase_anon_key") private val anonKey: String,
 ) : BeaconChatRemoteApi {
@@ -32,40 +34,51 @@ class BeaconChatApiImpl @Inject constructor(
             contentType(ContentType.Application.Json)
             setBody(JSONObject().put("p_slug", slug).put("p_limit", 50).toString())
         }
-        val payload = readResponse(response.status.value, response.bodyAsText()) as? JSONArray
-            ?: error("Chat response is invalid.")
-        return (0 until payload.length()).map { index -> parseMessage(payload.getJSONObject(index)) }
-            .reversed()
+        val payload = runCatching { JSONArray(readResponse(response.status.value, response.bodyAsText())) }
+            .getOrElse { error("Chat response is invalid.") }
+        return (0 until payload.length()).map { parseMessage(payload.getJSONObject(it)) }.reversed()
     }
 
-    override suspend fun sendMessage(token: String, slug: String, body: String): BeaconChatMessage {
+    override suspend fun sendMessage(slug: String, body: String): BeaconChatMessage {
         require(body.isNotBlank() && body.length <= MAX_MESSAGE_LENGTH)
-        val payload = function("beacon-chat", token, JSONObject()
-            .put("slug", slug)
-            .put("client_message_id", UUID.randomUUID().toString())
-            .put("body", body))
-        return parseMessage(payload.getJSONObject("message"))
+        val payload = JSONObject(authorizedRequest { token -> rpc(token, "post_chat_message",
+            JSONObject().put("p_slug", slug).put("p_body", body)) })
+        return parseMessage(payload)
     }
 
-    override suspend fun moderate(token: String, slug: String, messageId: String, action: String) {
+    override suspend fun moderate(messageId: String, action: String) {
         require(action in MODERATION_ACTIONS)
-        function("beacon-chat-moderate", token, JSONObject()
-            .put("slug", slug).put("message_id", messageId).put("action", action))
+        val function = if (action == DELETE_MESSAGE) "delete_chat_message" else "mute_chat_user"
+        val args = JSONObject().put("p_message_id", messageId)
+        if (action != DELETE_MESSAGE) args.put("p_muted", action == MUTE_MESSAGE)
+        authorizedRequest { token -> rpc(token, function, args) }
     }
 
-    override suspend fun setMode(token: String, slug: String, mode: BeaconChatMode) {
-        function("beacon-chat-moderate", token, JSONObject()
-            .put("slug", slug).put("action", SET_CHAT_MODE).put("chat_mode", mode.value))
+    override suspend fun setMode(beaconId: String, mode: BeaconChatMode) {
+        authorizedRequest { token -> function(token, "beacon-state", JSONObject()
+            .put("beacon_id", beaconId).put("chat_mode", mode.value)) }
     }
 
-    private suspend fun function(name: String, token: String, body: JSONObject): JSONObject {
-        val response = httpClient.post("${baseUrl()}/functions/v1/$name") {
+    private suspend fun rpc(token: String, name: String, args: JSONObject): HttpResponse =
+        httpClient.post("${baseUrl()}/rest/v1/rpc/$name") {
+            headers(token)
+            contentType(ContentType.Application.Json)
+            setBody(args.toString())
+        }
+
+    private suspend fun function(token: String, name: String, body: JSONObject): HttpResponse =
+        httpClient.post("${baseUrl()}/functions/v1/$name") {
             headers(token)
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
-        return readResponse(response.status.value, response.bodyAsText()) as? JSONObject
-            ?: error("Chat response is invalid.")
+
+    private suspend fun authorizedRequest(request: suspend (String) -> HttpResponse): String {
+        var response = request(sessionProvider.requireAccessToken())
+        if (response.status.value == HTTP_UNAUTHORIZED) {
+            response = request(sessionProvider.requireAccessToken(forceRefresh = true))
+        }
+        return readResponse(response.status.value, response.bodyAsText())
     }
 
     private fun baseUrl(): String {
@@ -82,7 +95,6 @@ class BeaconChatApiImpl @Inject constructor(
     }
 }
 
-// Converts only the JSON structures returned by the chat endpoints.
 private fun parseMessage(value: JSONObject): BeaconChatMessage {
     val kind = value.requiredString("sender_kind")
     val name = value.requiredString("sender_name")
@@ -90,23 +102,25 @@ private fun parseMessage(value: JSONObject): BeaconChatMessage {
     val createdAt = value.requiredString("created_at")
     require(kind in MESSAGE_SENDERS && name.length <= MAX_SENDER_LENGTH && body.length <= MAX_MESSAGE_LENGTH)
     require(createdAt.length <= MAX_TIMESTAMP_LENGTH)
-    return BeaconChatMessage(value.requiredString("id"), kind, name, body, createdAt)
+    return BeaconChatMessage(value.requiredString("id"), if (kind == "member") "viewer" else kind, name, body, createdAt)
 }
 
-private fun JSONObject.requiredString(key: String): String = optString(key).takeIf { it.isNotBlank() }
+private fun JSONObject.requiredString(key: String): String = optString(key).takeIf(String::isNotBlank)
     ?: error("Chat response is missing $key.")
 
-private fun readResponse(status: Int, text: String): Any {
+private fun readResponse(status: Int, text: String): String {
     if (status !in 200..299) {
         val code = runCatching { JSONObject(text).optString("error") }.getOrDefault("chat_unavailable")
         throw BeaconApiException(status, code)
     }
-    return runCatching { JSONArray(text) as Any }.getOrElse { JSONObject(text) }
+    return text
 }
 
 private const val MAX_MESSAGE_LENGTH = 500
 private const val MAX_SENDER_LENGTH = 32
 private const val MAX_TIMESTAMP_LENGTH = 40
-private const val SET_CHAT_MODE = "set_chat_mode"
-private val MESSAGE_SENDERS = setOf("owner", "viewer")
-private val MODERATION_ACTIONS = setOf("delete_message", "mute_message", "unmute_message")
+private const val HTTP_UNAUTHORIZED = 401
+private const val DELETE_MESSAGE = "delete_message"
+private const val MUTE_MESSAGE = "mute_message"
+private val MESSAGE_SENDERS = setOf("owner", "member", "viewer")
+private val MODERATION_ACTIONS = setOf(DELETE_MESSAGE, MUTE_MESSAGE, "unmute_message")

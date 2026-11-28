@@ -18,7 +18,6 @@ sealed interface TrackerBeaconGalleryEvent {
     data object Refresh : TrackerBeaconGalleryEvent
     data class Upload(val uri: Uri, val deleteAfterUpload: Boolean = false) : TrackerBeaconGalleryEvent
     data class Delete(val mediaId: String) : TrackerBeaconGalleryEvent
-    data class SetGalleryEnabled(val enabled: Boolean) : TrackerBeaconGalleryEvent
 }
 
 // Handles photo compression, upload progress, and owner gallery actions.
@@ -40,7 +39,6 @@ class TrackerBeaconGalleryCoordinator @Inject constructor(
             TrackerBeaconGalleryEvent.Refresh -> refresh(activityId, state)
             is TrackerBeaconGalleryEvent.Upload -> upload(activityId, event, state)
             is TrackerBeaconGalleryEvent.Delete -> delete(activityId, event.mediaId, state)
-            is TrackerBeaconGalleryEvent.SetGalleryEnabled -> setGallery(activityId, event.enabled, state)
         }
     }
 
@@ -75,15 +73,6 @@ class TrackerBeaconGalleryCoordinator @Inject constructor(
         runAction(state) {
             mediaRepo.delete(activityId, mediaId)
             state.update { current -> current.copy(beaconMedia = current.beaconMedia.filterNot { it.id == mediaId }) }
-        }
-    }
-
-    private suspend fun setGallery(activityId: Long, enabled: Boolean, state: MutableStateFlow<TrackerUiState>) {
-        runAction(state) {
-            mediaRepo.setGalleryEnabled(activityId, enabled)
-            state.update { current -> current.copy(beacon = current.beacon?.copy(galleryEnabled = enabled)) }
-            if (enabled) refresh(activityId, state)
-            else state.update { it.copy(beaconMedia = emptyList()) }
         }
     }
 

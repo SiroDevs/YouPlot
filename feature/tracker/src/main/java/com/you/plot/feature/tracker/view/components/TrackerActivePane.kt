@@ -55,7 +55,6 @@ fun TrackerActivePane(
     onTakeBeaconPhoto: () -> Unit,
     onRefreshBeaconMedia: () -> Unit,
     onDeleteBeaconMedia: (String) -> Unit,
-    onSetBeaconGalleryEnabled: (Boolean) -> Unit,
     needsRuntimePermissions: Boolean,
     onRequestPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -129,7 +128,6 @@ fun TrackerActivePane(
                 onTakePhoto = onTakeBeaconPhoto,
                 onRefresh = onRefreshBeaconMedia,
                 onDelete = onDeleteBeaconMedia,
-                onSetGalleryEnabled = onSetBeaconGalleryEnabled,
             )
         }
 

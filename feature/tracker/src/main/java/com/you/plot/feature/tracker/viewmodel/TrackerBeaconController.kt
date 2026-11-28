@@ -42,7 +42,7 @@ class TrackerBeaconController @Inject constructor(
                     showSpeed = state.showSpeed,
                     delaySeconds = state.delaySeconds,
                     chatMode = BeaconChatMode.entries.firstOrNull { it.value == state.chatMode }
-                        ?: BeaconChatMode.VIEWERS,
+                        ?: BeaconChatMode.MEMBERS,
                     galleryEnabled = state.galleryEnabled,
                 )
             }
@@ -99,7 +99,7 @@ class TrackerBeaconController @Inject constructor(
     // Loads recent owner-visible chat messages for the tracker screen.
     suspend fun getChat(activityId: Long): List<BeaconChatMessage> = chatRepo.getMessages(activityId)
 
-    // Sends a bounded message through the owner's publish token.
+    // Sends a bounded message through the owner's account session.
     suspend fun sendChatMessage(activityId: Long, body: String): BeaconChatMessage =
         chatRepo.sendMessage(activityId, body)
 

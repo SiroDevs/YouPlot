@@ -21,6 +21,8 @@ import androidx.room.Index
         Index(value = ["activityId", "recordedAtMillis"]),
         Index(value = ["beaconActivityId", "beaconSequence"], unique = true),
         Index(value = ["beaconActivityId", "hidden", "uploadedAtMillis", "recordedAtMillis"]),
+        Index(value = ["beaconPlanId", "beaconSequence"], unique = true),
+        Index(value = ["beaconPlanId", "hidden", "uploadedAtMillis", "recordedAtMillis"]),
     ],
 )
 data class TrackPointEntity(
@@ -28,6 +30,7 @@ data class TrackPointEntity(
     val sequence: Long,
     val beaconActivityId: Long? = null,
     val beaconSequence: Long? = null,
+    val beaconPlanId: Long? = null,
     @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
     val recordedAtMillis: Long,
     val latitude: Double,

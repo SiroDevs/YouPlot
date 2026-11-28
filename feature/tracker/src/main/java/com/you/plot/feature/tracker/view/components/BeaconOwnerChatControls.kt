@@ -148,7 +148,7 @@ private fun OwnerChatMessage(message: BeaconChatMessage, onModerate: (String, St
 private fun chatModeLabel(mode: BeaconChatMode): Int = when (mode) {
     BeaconChatMode.OFF -> R.string.beacon_chat_off
     BeaconChatMode.OWNER_ONLY -> R.string.beacon_chat_owner_only
-    BeaconChatMode.VIEWERS -> R.string.beacon_chat_viewers
+    BeaconChatMode.MEMBERS -> R.string.beacon_chat_viewers
 }
 
 private fun senderLabel(senderKind: String): Int = if (senderKind == VIEWER_SENDER) {

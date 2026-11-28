@@ -10,7 +10,7 @@ import com.you.plot.core.domain.repos.BeaconUploadRepo
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
-// Creates a remote beacon and stores its credentials locally.
+// Creates a remote beacon and stores its share details locally.
 class CreateBeaconUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {
@@ -19,16 +19,16 @@ class CreateBeaconUseCase @Inject constructor(
         beaconLifecycleRepo.create(activityId, request)
 }
 
-// Loads the encrypted share-link credentials for a locally known beacon.
+// Loads the share details for a locally known beacon.
 class GetBeaconCredentialsUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {
-    // Returns the activity's current capability credentials when available.
+    // Returns the plan's current share details when available.
     suspend operator fun invoke(activityId: Long): BeaconCredentials? =
         beaconLifecycleRepo.getCredentials(activityId)
 }
 
-// Rotates the viewer link while preserving the publish capability token.
+// Rotates the viewer link for the current plan beacon.
 class ResetBeaconLinkUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {
@@ -70,12 +70,12 @@ class SetBeaconStateUseCase @Inject constructor(
 class EndBeaconUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {
-    // Ends remote sharing while keeping stored credentials for recovery.
+    // Ends remote sharing while retaining its local history row.
     suspend operator fun invoke(activityId: Long, retentionHours: Int = 24) =
         beaconLifecycleRepo.end(activityId, retentionHours)
 }
 
-// Deletes a beacon link and its local owner credentials and breadcrumb queue.
+// Deletes a beacon link and clears its local upload association.
 class DeleteBeaconUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {

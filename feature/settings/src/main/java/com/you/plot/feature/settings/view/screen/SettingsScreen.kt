@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
@@ -28,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.common.entity.SportType
-import com.you.plot.core.common.utils.AppConstants
 import com.you.plot.core.data.repos.ThemeRepo
 import com.you.plot.core.designsystem.theme.ThemeSelectorDialog
 import com.you.plot.core.designsystem.theme.themeName
@@ -37,11 +35,11 @@ import com.you.plot.core.ui.action.ToggleItem
 import com.you.plot.core.ui.dialog.PickerDialog
 import com.you.plot.core.ui.beacon.BeaconSetupDialog
 import com.you.plot.core.ui.general.InfoDivider
-import com.you.plot.core.ui.general.InfoItem
 import com.you.plot.core.ui.general.InfoSection
 import com.you.plot.core.ui.general.ValueItem
 import com.you.plot.feature.settings.R
 import com.you.plot.feature.settings.view.components.SpeedLimitDialog
+import com.you.plot.feature.settings.view.components.SettingsFooterSections
 import com.you.plot.feature.settings.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +48,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     themeRepo: ThemeRepo,
     onBack: () -> Unit,
+    requestGoogleIdToken: suspend () -> Pair<String, String?>,
 ) {
     val state by viewModel.state.collectAsState()
     val theme = themeRepo.selectedTheme
@@ -187,22 +186,18 @@ fun SettingsScreen(
                 )
             }
 
-            InfoSection(stringResource(R.string.settings_notifications)) {
-                ToggleItem(
-                    icon = Icons.Default.Notifications, title = stringResource(R.string.settings_plan_reminders),
-                    subtitle = stringResource(R.string.settings_plan_reminders_summary),
-                    checked = state.notificationsEnabled,
-                    onCheckedChange = viewModel::setNotificationsEnabled
-                )
-            }
-
-            InfoSection(stringResource(R.string.settings_app)) {
-                InfoItem(
-                    icon = Icons.Default.Info,
-                    title = stringResource(R.string.settings_version),
-                    value = AppConstants.APP_VERSION
-                )
-            }
+            SettingsFooterSections(
+                state = state,
+                onSignIn = viewModel::signIn,
+                onSignUp = viewModel::signUp,
+                onGoogleSignIn = viewModel::signInWithGoogle,
+                requestGoogleIdToken = requestGoogleIdToken,
+                onSetDisplayName = viewModel::setDisplayName,
+                onSignOut = viewModel::signOut,
+                onDeleteAccount = viewModel::deleteAccount,
+                onAuthFailure = viewModel::accountAuthenticationFailed,
+                onNotificationsChanged = viewModel::setNotificationsEnabled,
+            )
 
             Spacer(Modifier.height(32.dp))
         }

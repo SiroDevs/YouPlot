@@ -31,13 +31,16 @@ class TrackPointRepoImpl @Inject constructor(
             val beacon = database.beaconDao().getByActivityId(activityId)
                 ?.takeIf { it.status == LIVE_STATUS }
             val activitySequence = trackPoints.getNextSequence(activityId)
-            val beaconSequence = if (beacon == null || hidden) null
-            else trackPoints.getNextBeaconSequence(activityId)
+            val beaconSequence = if (beacon == null || hidden) null else {
+                val nextSequence = beaconDaoSequence(beacon.planId)
+                nextSequence
+            }
             val insertedId = trackPoints.insert(
                 fix.toEntity(activityId).copy(
                     sequence = activitySequence,
-                    beaconActivityId = beaconSequence?.let { activityId },
+                    beaconActivityId = null,
                     beaconSequence = beaconSequence,
+                    beaconPlanId = beaconSequence?.let { beacon?.planId },
                     hidden = hidden,
                 ),
             )
@@ -50,6 +53,16 @@ class TrackPointRepoImpl @Inject constructor(
                 TrackingLocationSamplingPolicy.uploadCadenceMillis(fix),
             )
         }
+        return sequence
+    }
+
+    private suspend fun beaconDaoSequence(planId: Long): Long {
+        val beaconDao = database.beaconDao()
+        val sequence = maxOf(
+            beaconDao.getNextSequence(planId) ?: 1L,
+            database.trackPointDao().getNextBeaconSequence(planId),
+        )
+        beaconDao.advanceSequence(planId, sequence)
         return sequence
     }
 

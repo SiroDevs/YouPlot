@@ -53,6 +53,7 @@ android {
         buildConfigField("String", "SupabaseUrl", "\"${localProperties.getProperty("SUPABASE_URL") ?: ""}\"")
         buildConfigField("String", "SupabaseAnonKey", "\"${localProperties.getProperty("SUPABASE_ANON_KEY") ?: ""}\"")
         buildConfigField("String", "YouPlotWebUrl", "\"${localProperties.getProperty("YOUPLOT_WEB_URL") ?: ""}\"")
+        buildConfigField("String", "GoogleWebClientId", "\"${localProperties.getProperty("GOOGLE_WEB_CLIENT_ID") ?: ""}\"")
     }
 
     signingConfigs {
@@ -140,6 +141,9 @@ dependencies {
     // Activity + Lifecycle
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
     // WorkManager — initialized in YouPlotApp with Hilt-provided Configuration

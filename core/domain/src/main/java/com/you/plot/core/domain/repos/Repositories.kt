@@ -4,6 +4,9 @@ import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
+import com.you.plot.core.domain.entity.AccountProfile
+import com.you.plot.core.domain.entity.AccountSession
+import com.you.plot.core.domain.entity.AccountSignUpResult
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconCredentials
@@ -68,6 +71,38 @@ interface LocationRepo {
     suspend fun getLastKnownLocation(): LatLng?
 }
 
+interface AccountRepo {
+    fun observeAccount(): Flow<AccountProfile?>
+    suspend fun loadAccount()
+    suspend fun signUp(email: String, password: String, displayName: String): AccountSignUpResult
+    suspend fun signIn(email: String, password: String): AccountProfile
+    suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountProfile
+    suspend fun setDisplayName(displayName: String)
+    suspend fun completeAuthCallback(uri: String)
+    suspend fun signOut()
+    suspend fun deleteAccount()
+}
+
+interface AccountSessionStore {
+    suspend fun get(): AccountSession?
+    suspend fun save(session: AccountSession)
+    suspend fun clear()
+}
+
+interface AccountSessionProvider {
+    suspend fun requireAccessToken(forceRefresh: Boolean = false): String
+}
+
+interface AccountRemoteApi {
+    suspend fun signUp(email: String, password: String, displayName: String): AccountSession?
+    suspend fun signIn(email: String, password: String): AccountSession
+    suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountSession
+    suspend fun refresh(session: AccountSession): AccountSession
+    suspend fun getProfile(accessToken: String): AccountProfile
+    suspend fun setDisplayName(accessToken: String, displayName: String)
+    suspend fun deleteAccount(accessToken: String)
+}
+
 // Persists a full-fidelity breadcrumb for an activity.
 interface TrackPointRepo {
     // Records a fix and returns its activity-local sequence.
@@ -89,22 +124,23 @@ interface BeaconLifecycleRepo {
 
 // Calls the authenticated beacon Edge Functions.
 interface BeaconRemoteApi {
-    suspend fun create(request: BeaconCreateRequest): BeaconCredentials
-    suspend fun resetLink(token: String): BeaconShareLink
-    suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?)
-    suspend fun end(token: String, retentionHours: Int): Long?
-    suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int
+    suspend fun create(clientRef: String, request: BeaconCreateRequest): BeaconCredentials
+    suspend fun getLastSequence(beaconId: String): Long
+    suspend fun resetLink(beaconId: String): BeaconShareLink
+    suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?)
+    suspend fun end(beaconId: String, retentionHours: Int): Long?
+    suspend fun uploadPoints(beaconId: String, points: List<BeaconUploadPoint>): Int
 }
 
-// Reads owner chat and sends moderation actions through the beacon capability.
+// Reads chat and sends owner moderation actions through the account session.
 interface BeaconChatRemoteApi {
     suspend fun getMessages(slug: String): List<BeaconChatMessage>
-    suspend fun sendMessage(token: String, slug: String, body: String): BeaconChatMessage
-    suspend fun moderate(token: String, slug: String, messageId: String, action: String)
-    suspend fun setMode(token: String, slug: String, mode: BeaconChatMode)
+    suspend fun sendMessage(slug: String, body: String): BeaconChatMessage
+    suspend fun moderate(messageId: String, action: String)
+    suspend fun setMode(beaconId: String, mode: BeaconChatMode)
 }
 
-// Provides owner chat operations without exposing the publish token to UI code.
+// Provides owner chat operations without exposing session tokens to UI code.
 interface BeaconChatRepo {
     suspend fun getMessages(activityId: Long): List<BeaconChatMessage>
     suspend fun sendMessage(activityId: Long, body: String): BeaconChatMessage
@@ -112,26 +148,23 @@ interface BeaconChatRepo {
     suspend fun setMode(activityId: Long, mode: BeaconChatMode)
 }
 
-// Keeps owner photo uploads and gallery moderation behind encrypted credentials.
+// Keeps owner photo uploads and gallery moderation behind the repository boundary.
 interface BeaconMediaRepo {
     suspend fun getMedia(activityId: Long): List<BeaconMediaItem>
     suspend fun upload(activityId: Long, photo: BeaconPhotoUpload): BeaconMediaItem
     suspend fun delete(activityId: Long, mediaId: String)
-    suspend fun setGalleryEnabled(activityId: Long, enabled: Boolean)
 }
 
 // Calls signed media upload and owner moderation endpoints.
 interface BeaconMediaRemoteApi {
     suspend fun getMedia(slug: String): List<BeaconMediaItem>
     suspend fun upload(
-        token: String,
-        slug: String,
+        beaconId: String,
         photo: BeaconPhotoUpload,
         latitude: Double?,
         longitude: Double?,
     ): BeaconMediaItem
-    suspend fun delete(token: String, slug: String, mediaId: String)
-    suspend fun setGalleryEnabled(token: String, slug: String, enabled: Boolean)
+    suspend fun delete(beaconId: String, mediaId: String)
 }
 
 // Drains one activity's eligible local beacon point queue.
@@ -152,12 +185,6 @@ interface BeaconFlushScheduler {
     fun enqueue(activityId: Long, initialDelayMs: Long = 0L)
 }
 
-// Stores capability credentials encrypted outside the Room database.
-interface BeaconTokenStore {
-    suspend fun save(activityId: Long, credentials: BeaconCredentials)
-    suspend fun get(activityId: Long): BeaconCredentials?
-    suspend fun delete(activityId: Long)
-}
 
 interface StartPointRepo {
     fun getAll(): Flow<List<StartPoint>>

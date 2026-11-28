@@ -63,6 +63,7 @@ class BeaconDatabaseMigrationTest {
             AppDatabase.MIGRATION_4_5,
             AppDatabase.MIGRATION_5_6,
             AppDatabase.MIGRATION_6_7,
+            AppDatabase.MIGRATION_7_8,
         )
 
         assertEquals(1L, countRows(migrated, "routes"))
@@ -125,8 +126,12 @@ class BeaconDatabaseMigrationTest {
         )
         database.beaconDao().upsert(
             BeaconEntity(
-                activityId = activityId,
+                planId = planId,
+                clientRef = "plan:$planId",
+                ownerUserId = "owner-id",
                 remoteId = "remote",
+                slug = "test-slug",
+                shareUrl = "https://example.test/b/test-slug",
                 status = "live",
                 createdAtMillis = 1L,
                 expiresAtMillis = 100_000L,
@@ -134,7 +139,7 @@ class BeaconDatabaseMigrationTest {
                 lastUploadedSequence = 0L,
                 showSpeed = true,
                 delaySeconds = 60,
-                chatMode = "viewers",
+                chatMode = "members",
             ),
         )
         val dashboardRows = database.beaconDao().observeDashboardRows().first()
@@ -147,29 +152,29 @@ class BeaconDatabaseMigrationTest {
 
         val trackPointDao = database.trackPointDao()
         for (expectedSequence in 1L..51L) {
-            val assignedSequence = trackPointDao.getNextBeaconSequence(activityId)
+            val assignedSequence = trackPointDao.getNextBeaconSequence(planId)
             assertEquals(expectedSequence, assignedSequence)
-            trackPointDao.insert(uploadPoint(activityId, assignedSequence, expectedSequence * 1_000L))
+            trackPointDao.insert(uploadPoint(activityId, planId, assignedSequence, expectedSequence * 1_000L))
         }
 
-        assertEquals(0, trackPointDao.getUploadBatch(activityId, 999L, 50).size)
-        assertEquals(1, trackPointDao.getUploadBatch(activityId, 1_000L, 1).size)
-        assertEquals(50, trackPointDao.getUploadBatch(activityId, Long.MAX_VALUE, 50).size)
-        assertEquals(51, trackPointDao.getPendingUploadCount(activityId))
-        trackPointDao.clearBeaconAssociation(activityId)
-        assertEquals(0, trackPointDao.getPendingUploadCount(activityId))
+        assertEquals(0, trackPointDao.getUploadBatch(planId, 999L, 50).size)
+        assertEquals(1, trackPointDao.getUploadBatch(planId, 1_000L, 1).size)
+        assertEquals(50, trackPointDao.getUploadBatch(planId, Long.MAX_VALUE, 50).size)
+        assertEquals(51, trackPointDao.getPendingUploadCount(planId))
+        trackPointDao.clearBeaconAssociation(planId)
+        assertEquals(0, trackPointDao.getPendingUploadCount(planId))
         assertEquals(51, countActivityPoints(database, activityId))
-        assertEquals(1L, trackPointDao.getNextBeaconSequence(activityId))
+        assertEquals(1L, trackPointDao.getNextBeaconSequence(planId))
 
         database.close()
     }
 
     // Builds an uploadable point with a chosen live sequence and recorded time.
-    private fun uploadPoint(activityId: Long, beaconSequence: Long, recordedAt: Long) =
+    private fun uploadPoint(activityId: Long, planId: Long, beaconSequence: Long, recordedAt: Long) =
         TrackPointEntity(
             activityId = activityId,
             sequence = beaconSequence,
-            beaconActivityId = activityId,
+            beaconPlanId = planId,
             beaconSequence = beaconSequence,
             recordedAtMillis = recordedAt,
             latitude = 0.0,

@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import com.you.plot.core.domain.repos.BeaconTokenStore
+import com.you.plot.core.domain.repos.BeaconLifecycleRepo
 import com.you.plot.feature.tracker.R
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -14,10 +14,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-// Opens the system sharesheet using a link loaded from encrypted app storage.
+// Opens the system sharesheet using a link loaded through the beacon repository.
 @AndroidEntryPoint
 class BeaconShareActivity : ComponentActivity() {
-    @Inject lateinit var beaconTokenStore: BeaconTokenStore
+    @Inject lateinit var beaconLifecycleRepo: BeaconLifecycleRepo
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -30,7 +30,7 @@ class BeaconShareActivity : ComponentActivity() {
             return
         }
         activityScope.launch {
-            val shareUrl = runCatching { beaconTokenStore.get(activityId)?.shareUrl }.getOrNull()
+            val shareUrl = runCatching { beaconLifecycleRepo.getCredentials(activityId)?.shareUrl }.getOrNull()
             if (shareUrl != null && shareUrl.isShareableUrl()) {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = SHARE_CONTENT_TYPE

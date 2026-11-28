@@ -7,22 +7,25 @@ import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.core.database.model.TrackPointEntity
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.BeaconCreateRequest
-import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.entity.BeaconUploadPoint
 import com.you.plot.core.domain.repos.BeaconRemoteApi
-import com.you.plot.core.domain.repos.BeaconTokenStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 internal const val TEST_ACTIVITY_ID = 42L
+internal const val TEST_PLAN_ID = 24L
 
 // Builds a local live beacon for upload-repository tests.
 internal fun testLiveBeacon(delaySeconds: Int = 0, showSpeed: Boolean = true) = BeaconEntity(
-    activityId = TEST_ACTIVITY_ID,
+    planId = TEST_PLAN_ID,
+    clientRef = "plan:$TEST_PLAN_ID",
+    ownerUserId = "owner-id",
     remoteId = "remote-id",
+    slug = "test-slug",
+    shareUrl = "https://example.test/b/test-slug",
     status = LIVE_STATUS,
     createdAtMillis = 0L,
     expiresAtMillis = Long.MAX_VALUE,
@@ -30,23 +33,14 @@ internal fun testLiveBeacon(delaySeconds: Int = 0, showSpeed: Boolean = true) = 
     lastUploadedSequence = 0L,
     showSpeed = showSpeed,
     delaySeconds = delaySeconds,
-    chatMode = BeaconChatMode.VIEWERS.value,
-)
-
-// Builds private publish credentials for fake token storage.
-internal fun testCredentials() = BeaconCredentials(
-    remoteId = "remote-id",
-    slug = "test-slug",
-    shareUrl = "https://example.test/b/test-slug",
-    publishToken = "publish-token",
-    expiresAtMillis = Long.MAX_VALUE,
+    chatMode = BeaconChatMode.MEMBERS.value,
 )
 
 // Creates one queued beacon point with a selected sequence and timestamp.
 internal fun testTrackPoint(sequence: Long, recordedAtMillis: Long) = TrackPointEntity(
     activityId = TEST_ACTIVITY_ID,
     sequence = sequence,
-    beaconActivityId = TEST_ACTIVITY_ID,
+    beaconPlanId = TEST_PLAN_ID,
     beaconSequence = sequence,
     recordedAtMillis = recordedAtMillis,
     latitude = 1.0,
@@ -66,6 +60,10 @@ internal class FakeBeaconDao(var beacon: BeaconEntity?) : BeaconDao {
     // Returns the requested beacon row.
     override suspend fun getByActivityId(activityId: Long) = beacon
 
+    override suspend fun getByPlanId(planId: Long) = beacon?.takeIf { it.planId == planId }
+
+    override suspend fun getPlanIdForActivity(activityId: Long) = TEST_PLAN_ID
+
     // Observes the current beacon state.
     override fun observeByActivityId(activityId: Long): Flow<BeaconEntity?> = flowOf(beacon)
 
@@ -73,14 +71,14 @@ internal class FakeBeaconDao(var beacon: BeaconEntity?) : BeaconDao {
     override suspend fun upsert(beacon: BeaconEntity) { this.beacon = beacon }
 
     // Advances the last acknowledged beacon sequence.
-    override suspend fun markUploaded(activityId: Long, sequence: Long, updatedAtMillis: Long) {
+    override suspend fun markUploaded(planId: Long, sequence: Long, updatedAtMillis: Long) {
         beacon?.let { current ->
             beacon = current.copy(lastUploadedSequence = maxOf(current.lastUploadedSequence, sequence))
         }
     }
 
     // Marks the local beacon ended.
-    override suspend fun markEnded(activityId: Long, updatedAtMillis: Long) {
+    override suspend fun markEnded(planId: Long, updatedAtMillis: Long) {
         beacon = beacon?.copy(status = ENDED_STATUS)
     }
 
@@ -88,7 +86,11 @@ internal class FakeBeaconDao(var beacon: BeaconEntity?) : BeaconDao {
     override suspend fun update(beacon: BeaconEntity) { this.beacon = beacon }
 
     // Clears the current beacon row.
-    override suspend fun deleteForActivity(activityId: Long) { beacon = null }
+    override suspend fun deleteForPlan(planId: Long) { beacon = null }
+    override suspend fun deleteAll() { beacon = null }
+    override suspend fun getNextSequence(planId: Long) = beacon?.nextSequence
+    override suspend fun advanceSequence(planId: Long, sequence: Long) = Unit
+    override suspend fun recoverSequence(planId: Long, sequence: Long) = Unit
 }
 
 // Mimics the ordered pending-point queries used by the upload repository.
@@ -104,8 +106,8 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
         (points.filter { it.activityId == activityId }.maxOfOrNull { it.sequence } ?: 0L) + 1L
 
     // Returns the next beacon sequence.
-    override suspend fun getNextBeaconSequence(activityId: Long) =
-        (points.filter { it.beaconActivityId == activityId }.mapNotNull { it.beaconSequence }.maxOrNull() ?: 0L) + 1L
+    override suspend fun getNextBeaconSequence(planId: Long) =
+        (points.filter { it.beaconPlanId == planId }.mapNotNull { it.beaconSequence }.maxOrNull() ?: 0L) + 1L
 
     // Inserts each supplied point into the test queue.
     override suspend fun insertAll(points: List<TrackPointEntity>) = points.map { insert(it) }
@@ -113,7 +115,7 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
     // Returns visible, delayed-eligible rows in sequence order.
     override suspend fun getUploadBatch(activityId: Long, cutoffMillis: Long, limit: Int) = points
         .filter {
-            it.beaconActivityId == activityId && !it.hidden && it.uploadedAtMillis == null &&
+            it.beaconPlanId == activityId && !it.hidden && it.uploadedAtMillis == null &&
                 it.recordedAtMillis <= cutoffMillis
         }
         .sortedBy { it.beaconSequence }
@@ -121,14 +123,14 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
 
     // Counts every visible pending point, including delayed points.
     override suspend fun getPendingUploadCount(activityId: Long) = points.count {
-        it.beaconActivityId == activityId && !it.hidden && it.uploadedAtMillis == null
+        it.beaconPlanId == activityId && !it.hidden && it.uploadedAtMillis == null
     }
 
     // Marks the acknowledged sequence set as uploaded.
     override suspend fun markUploaded(activityId: Long, sequences: List<Long>, uploadedAtMillis: Long) {
         points.indices.forEach { index ->
             val point = points[index]
-            if (point.beaconActivityId == activityId && point.beaconSequence in sequences) {
+            if (point.beaconPlanId == activityId && point.beaconSequence in sequences) {
                 points[index] = point.copy(uploadedAtMillis = uploadedAtMillis)
             }
         }
@@ -136,7 +138,7 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
 
     // Returns the newest previously uploaded point.
     override suspend fun getLatestUploadedPoint(activityId: Long) = points
-        .filter { it.beaconActivityId == activityId && it.uploadedAtMillis != null }
+        .filter { it.beaconPlanId == activityId && it.uploadedAtMillis != null }
         .maxByOrNull { it.uploadedAtMillis!! }
 
     // Removes all activity points from the test queue.
@@ -147,27 +149,27 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
     // Clears beacon upload metadata while retaining activity breadcrumbs.
     override suspend fun clearBeaconAssociation(activityId: Long) {
         points.indices.forEach { index ->
-            if (points[index].beaconActivityId == activityId) {
+            if (points[index].beaconPlanId == activityId) {
                 points[index] = points[index].copy(
                     beaconActivityId = null,
+                    beaconPlanId = null,
                     beaconSequence = null,
                     uploadedAtMillis = null,
                 )
             }
         }
     }
-}
 
-// Returns one configured token for the test activity.
-internal class FakeBeaconTokenStore(private val credentials: BeaconCredentials) : BeaconTokenStore {
-    // Saves no state because test credentials are fixed.
-    override suspend fun save(activityId: Long, credentials: BeaconCredentials) = Unit
-
-    // Returns the configured publish credentials.
-    override suspend fun get(activityId: Long) = credentials
-
-    // Keeps test credentials available after deletion requests.
-    override suspend fun delete(activityId: Long) = Unit
+    override suspend fun clearAllBeaconAssociations() {
+        points.indices.forEach { index ->
+            points[index] = points[index].copy(
+                beaconActivityId = null,
+                beaconPlanId = null,
+                beaconSequence = null,
+                uploadedAtMillis = null,
+            )
+        }
+    }
 }
 
 // Captures outbound batches and can emulate a retryable server response.
@@ -175,20 +177,21 @@ internal class RecordingBeaconRemoteApi : BeaconRemoteApi {
     val batches = mutableListOf<List<BeaconUploadPoint>>()
     var failure: Exception? = null
 
-    // Returns fixed credentials when creation is not the subject of a test.
-    override suspend fun create(request: BeaconCreateRequest) = testCredentials()
+    override suspend fun create(clientRef: String, request: BeaconCreateRequest) = error("Unexpected create")
+
+    override suspend fun getLastSequence(beaconId: String) = 0L
 
     // Returns a fixed replacement link when reset is not the subject of a test.
-    override suspend fun resetLink(token: String) = BeaconShareLink("test-slug", "https://example.test/b/test-slug")
+    override suspend fun resetLink(beaconId: String) = BeaconShareLink("test-slug", "https://example.test/b/test-slug")
 
     // Accepts state updates without network access.
-    override suspend fun setState(token: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
+    override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
 
     // Accepts end requests without network access.
-    override suspend fun end(token: String, retentionHours: Int): Long? = null
+    override suspend fun end(beaconId: String, retentionHours: Int): Long? = null
 
     // Captures ordered points or throws the configured failure.
-    override suspend fun uploadPoints(token: String, points: List<BeaconUploadPoint>): Int {
+    override suspend fun uploadPoints(beaconId: String, points: List<BeaconUploadPoint>): Int {
         failure?.let { throw it }
         batches += points
         return points.size

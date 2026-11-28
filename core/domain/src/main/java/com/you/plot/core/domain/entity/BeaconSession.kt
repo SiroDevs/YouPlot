@@ -11,7 +11,7 @@ data class BeaconCreateRequest(
     val alias: String,
     val title: String? = null,
     val sport: String? = null,
-    val chatMode: String = BeaconChatMode.VIEWERS.value,
+    val chatMode: String = BeaconChatMode.MEMBERS.value,
     val showSpeed: Boolean = true,
     val delaySeconds: Int = 0,
     val expiresInHours: Int = 24,
@@ -19,13 +19,14 @@ data class BeaconCreateRequest(
     val waypointEtas: Map<Long, Long> = emptyMap(),
 )
 
-// Holds credentials returned once by beacon creation.
+// Holds non-secret share details returned by beacon creation.
 data class BeaconCredentials(
     val remoteId: String,
     val slug: String,
     val shareUrl: String,
-    val publishToken: String,
     val expiresAtMillis: Long,
+    val existing: Boolean = false,
+    val status: String = BeaconPublishStatus.LIVE.value,
 )
 
 // Carries the replacement capability link returned by the reset endpoint.

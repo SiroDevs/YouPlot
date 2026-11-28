@@ -4,167 +4,157 @@ import androidx.room.withTransaction
 import com.you.plot.core.database.AppDatabase
 import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.database.model.BeaconEntity
-import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconCredentials
+import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconStats
-import com.you.plot.core.domain.repos.BeaconLifecycleRepo
+import com.you.plot.core.domain.repos.AccountSessionStore
 import com.you.plot.core.domain.repos.BeaconFlushScheduler
+import com.you.plot.core.domain.repos.BeaconLifecycleRepo
 import com.you.plot.core.domain.repos.BeaconRemoteApi
-import com.you.plot.core.domain.repos.BeaconTokenStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-// Coordinates remote beacon calls, encrypted credentials, and Room state.
+// Coordinates authenticated beacon calls and plan-scoped Room state.
 @Singleton
 class BeaconLifecycleRepoImpl @Inject constructor(
     private val database: AppDatabase,
     private val beaconDao: BeaconDao,
     private val remoteApi: BeaconRemoteApi,
-    private val tokenStore: BeaconTokenStore,
+    private val accountSessionStore: AccountSessionStore,
     private val beaconFlushScheduler: BeaconFlushScheduler,
 ) : BeaconLifecycleRepo {
-
-    // Creates a beacon, then saves its credentials separately from Room.
     override suspend fun create(activityId: Long, request: BeaconCreateRequest): BeaconCredentials {
         require(activityId > 0L) { "Activity id is invalid." }
-        val existing = beaconDao.getByActivityId(activityId)
-        require(existing?.status != BeaconPublishStatus.LIVE.value &&
-            existing?.status != BeaconPublishStatus.PAUSED.value) { "Activity already has a live beacon." }
-        val previousCredentials = tokenStore.get(activityId)
-        val credentials = remoteApi.create(request)
-
-        try {
-            tokenStore.save(activityId, credentials)
-            beaconDao.upsert(credentials.toEntity(activityId, request))
-        } catch (exception: Exception) {
-            if (previousCredentials == null) runCatching { tokenStore.delete(activityId) }
-            else runCatching { tokenStore.save(activityId, previousCredentials) }
-            runCatching { remoteApi.end(credentials.publishToken, 0) }
-            throw exception
+        val planId = requireNotNull(beaconDao.getPlanIdForActivity(activityId)) { "Plan is unavailable." }
+        val previous = beaconDao.getByPlanId(planId)
+        require(previous?.status !in ACTIVE_BEACON_STATUSES) { "Plan already has a live beacon." }
+        val account = requireNotNull(accountSessionStore.get()) { "Sign in to broadcast from this plan." }
+        val clientRef = previous?.clientRef?.takeIf(String::isNotBlank) ?: "plan:$planId"
+        val credentials = remoteApi.create(clientRef, request)
+        val lastSequence = if (credentials.existing) remoteApi.getLastSequence(credentials.remoteId) else 0L
+        database.withTransaction {
+            if (previous != null && previous.remoteId != credentials.remoteId) {
+                database.trackPointDao().clearBeaconAssociation(planId)
+            }
+            val beacon = if (credentials.existing && previous?.remoteId == credentials.remoteId) {
+                previous.copy(
+                    slug = credentials.slug,
+                    shareUrl = credentials.shareUrl,
+                    status = credentials.status,
+                    expiresAtMillis = credentials.expiresAtMillis,
+                    ownerUserId = account.profile.userId,
+                    lastUploadedSequence = maxOf(previous.lastUploadedSequence, lastSequence),
+                    nextSequence = maxOf(previous.nextSequence, lastSequence + 1L),
+                    updatedAtMillis = now(),
+                )
+            } else credentials.toEntity(planId, clientRef, account.profile.userId, request, lastSequence)
+            beaconDao.upsert(beacon)
         }
         return credentials
     }
 
-    // Retrieves the stored share link and publish token for an activity.
-    override suspend fun getCredentials(activityId: Long): BeaconCredentials? = tokenStore.get(activityId)
+    override suspend fun getCredentials(activityId: Long): BeaconCredentials? =
+        beaconDao.getByActivityId(activityId)?.toCredentials()
 
-    // Saves the replacement link in encrypted storage and refreshes the owner flow.
     override suspend fun resetLink(activityId: Long): BeaconCredentials {
-        val credentials = requireNotNull(tokenStore.get(activityId)) { "Beacon credentials are unavailable." }
-        val shareLink = remoteApi.resetLink(credentials.publishToken)
-        val updated = credentials.copy(slug = shareLink.slug, shareUrl = shareLink.shareUrl)
-        tokenStore.save(activityId, updated)
-        val beacon = requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
-        beaconDao.upsert(beacon.copy(updatedAtMillis = System.currentTimeMillis()))
-        return updated
+        val beacon = requireBeacon(activityId)
+        val link = remoteApi.resetLink(beacon.remoteId)
+        val updated = beacon.copy(slug = link.slug, shareUrl = link.shareUrl, updatedAtMillis = now())
+        beaconDao.upsert(updated)
+        return updated.toCredentials()
     }
 
-    // Observes non-secret local beacon state for the active tracking screen.
     override fun observeState(activityId: Long): Flow<BeaconLocalState?> =
-        beaconDao.observeByActivityId(activityId).map { beacon ->
-            beacon?.let {
-                BeaconLocalState(
-                    status = it.status,
-                    showSpeed = it.showSpeed,
-                    delaySeconds = it.delaySeconds,
-                    chatMode = it.chatMode,
-                    galleryEnabled = it.galleryEnabled,
-                )
-            }
-        }
+        beaconDao.observeByActivityId(activityId).map { beacon -> beacon?.toLocalState() }
 
-    // Observes owner history while loading share links from encrypted storage.
     override fun observeDashboard(): Flow<List<BeaconDashboardItem>> =
         beaconDao.observeDashboardRows().distinctUntilChanged().map { rows ->
-            rows.map { row ->
-                BeaconDashboardItem(
-                    activityId = row.activityId,
-                    planId = row.planId,
-                    routeId = row.routeId,
-                    activityStatus = row.activityStatus,
-                    startedAtMillis = row.startedAtMillis,
-                    beaconStatus = row.beaconStatus,
-                    createdAtMillis = row.createdAtMillis,
-                    expiresAtMillis = row.expiresAtMillis,
-                    shareUrl = runCatching { tokenStore.get(row.activityId)?.shareUrl }.getOrNull(),
-                )
-            }
+            rows.map { row -> BeaconDashboardItem(
+                activityId = row.activityId,
+                planId = row.planId,
+                routeId = row.routeId,
+                activityStatus = row.activityStatus,
+                startedAtMillis = row.startedAtMillis,
+                beaconStatus = row.beaconStatus,
+                createdAtMillis = row.createdAtMillis,
+                expiresAtMillis = row.expiresAtMillis,
+                shareUrl = row.shareUrl.takeIf(String::isNotBlank),
+            ) }
         }
 
-    // Updates the remote beacon and its matching Room state.
     override suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?) {
-        val credentials = requireNotNull(tokenStore.get(activityId)) { "Beacon credentials are unavailable." }
-        remoteApi.setState(credentials.publishToken, status, stats)
-        val beacon = requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
-        beaconDao.upsert(beacon.copy(status = status.value, updatedAtMillis = System.currentTimeMillis()))
+        val beacon = requireBeacon(activityId)
+        remoteApi.setState(beacon.remoteId, status, stats)
+        beaconDao.upsert(beacon.copy(status = status.value, updatedAtMillis = now()))
         if (status == BeaconPublishStatus.LIVE) beaconFlushScheduler.enqueue(activityId)
     }
 
-    // Ends remote sharing and records its local ended state.
     override suspend fun end(activityId: Long, retentionHours: Int) {
-        val credentials = requireNotNull(tokenStore.get(activityId)) { "Beacon credentials are unavailable." }
-        val remoteExpiry = remoteApi.end(credentials.publishToken, retentionHours)
-        val endedAt = System.currentTimeMillis()
-        val beacon = requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
-        val expiresAt = remoteExpiry ?: endedAt
-        beaconDao.upsert(
-            beacon.copy(
-                status = "ended",
-                expiresAtMillis = expiresAt,
-                updatedAtMillis = endedAt,
-            ),
-        )
+        val beacon = requireBeacon(activityId)
+        val endedAt = now()
+        val expiry = remoteApi.end(beacon.remoteId, retentionHours) ?: endedAt
+        beaconDao.upsert(beacon.copy(status = "ended", expiresAtMillis = expiry, updatedAtMillis = endedAt))
     }
 
-    // Revokes the share URL, credentials, and local upload associations.
     override suspend fun delete(activityId: Long) {
-        require(activityId > 0L) { "Activity id is invalid." }
-        val beacon = beaconDao.getByActivityId(activityId)
-        val credentials = tokenStore.get(activityId)
-        val now = System.currentTimeMillis()
-        val remoteAlreadyRevoked = beacon != null && beacon.status == "ended" && beacon.expiresAtMillis <= now
-        if (credentials != null && credentials.expiresAtMillis > now && !remoteAlreadyRevoked) {
-            val remoteExpiry = remoteApi.end(credentials.publishToken, 0)
-            beacon?.let {
-                beaconDao.upsert(
-                    it.copy(
-                        status = "ended",
-                        expiresAtMillis = remoteExpiry ?: now,
-                        updatedAtMillis = now,
-                    ),
-                )
-            }
-        } else if (beacon != null && beacon.status in ACTIVE_BEACON_STATUSES && beacon.expiresAtMillis > now) {
-            error("Active beacon credentials are unavailable.")
-        }
-        tokenStore.delete(activityId)
+        val beacon = beaconDao.getByActivityId(activityId) ?: return
+        remoteApi.end(beacon.remoteId, 0)
         database.withTransaction {
-            beaconDao.deleteForActivity(activityId)
-            database.trackPointDao().clearBeaconAssociation(activityId)
+            beaconDao.deleteForPlan(beacon.planId)
+            database.trackPointDao().clearBeaconAssociation(beacon.planId)
         }
     }
+
+    private suspend fun requireBeacon(activityId: Long) =
+        requireNotNull(beaconDao.getByActivityId(activityId)) { "Beacon state is unavailable." }
 }
 
-// Converts the API response and selected options into non-secret Room state.
-private fun BeaconCredentials.toEntity(activityId: Long, request: BeaconCreateRequest) = BeaconEntity(
-    activityId = activityId,
+private fun BeaconCredentials.toEntity(
+    planId: Long,
+    clientRef: String,
+    ownerUserId: String,
+    request: BeaconCreateRequest,
+    lastSequence: Long,
+) = BeaconEntity(
+    planId = planId,
+    clientRef = clientRef,
+    ownerUserId = ownerUserId,
     remoteId = remoteId,
-    status = BeaconPublishStatus.LIVE.value,
-    createdAtMillis = System.currentTimeMillis(),
+    slug = slug,
+    shareUrl = shareUrl,
+    status = status,
+    createdAtMillis = now(),
     expiresAtMillis = expiresAtMillis,
-    updatedAtMillis = System.currentTimeMillis(),
-    lastUploadedSequence = 0L,
+    updatedAtMillis = now(),
+    lastUploadedSequence = lastSequence,
+    nextSequence = lastSequence + 1L,
     showSpeed = request.showSpeed,
     delaySeconds = request.delaySeconds,
     chatMode = request.chatMode,
-    galleryEnabled = true,
 )
 
-private val ACTIVE_BEACON_STATUSES = setOf(BeaconPublishStatus.LIVE.value, BeaconPublishStatus.PAUSED.value)
+private fun BeaconEntity.toCredentials() = BeaconCredentials(
+    remoteId = remoteId,
+    slug = slug,
+    shareUrl = shareUrl,
+    expiresAtMillis = expiresAtMillis,
+    status = status,
+)
 
+private fun BeaconEntity.toLocalState() = BeaconLocalState(
+    status = status,
+    showSpeed = showSpeed,
+    delaySeconds = delaySeconds,
+    chatMode = chatMode,
+    galleryEnabled = galleryEnabled,
+)
+
+private fun now() = System.currentTimeMillis()
+private val ACTIVE_BEACON_STATUSES = setOf(BeaconPublishStatus.LIVE.value, BeaconPublishStatus.PAUSED.value)

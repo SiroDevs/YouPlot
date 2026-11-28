@@ -4,7 +4,7 @@ package com.you.plot.core.domain.entity
 enum class BeaconChatMode(val value: String) {
     OFF("off"),
     OWNER_ONLY("owner_only"),
-    VIEWERS("viewers"),
+    MEMBERS("members"),
 }
 
 // Carries one validated chat message for the tracker UI.

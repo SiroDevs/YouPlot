@@ -64,7 +64,7 @@ class PreferencesRepo @Inject constructor(
         set(value) = prefs.edit { putBoolean(PrefConstants.BEACON_SHOW_SPEED, value) }
 
     var beaconChatMode: String
-        get() = prefs.getString(PrefConstants.BEACON_CHAT_MODE, "viewers") ?: "viewers"
+        get() = prefs.getString(PrefConstants.BEACON_CHAT_MODE, "members") ?: "members"
         set(value) = prefs.edit { putString(PrefConstants.BEACON_CHAT_MODE, value) }
 
     var beaconSetupPreferences: BeaconSetupPreferences
@@ -73,7 +73,7 @@ class PreferencesRepo @Inject constructor(
             delaySeconds = beaconDelaySeconds,
             showSpeed = beaconShowSpeed,
             expiresInHours = beaconExpiresInHours,
-            chatMode = BeaconChatMode.entries.firstOrNull { it.value == beaconChatMode } ?: BeaconChatMode.VIEWERS,
+            chatMode = BeaconChatMode.entries.firstOrNull { it.value == beaconChatMode } ?: BeaconChatMode.MEMBERS,
         )
         set(value) {
             beaconAlias = value.alias

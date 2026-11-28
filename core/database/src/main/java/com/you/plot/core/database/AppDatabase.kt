@@ -37,7 +37,7 @@ import com.you.plot.core.database.model.WaypointEntity
         BeaconEntity::class,
         WaypointEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -55,7 +55,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "youplot.db"
-        const val DATABASE_VERSION = 7
+        const val DATABASE_VERSION = 8
+        val MIGRATION_7_8 = DatabaseMigrations.MIGRATION_7_8
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {

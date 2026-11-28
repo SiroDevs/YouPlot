@@ -6,60 +6,52 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.you.plot.core.database.model.TrackPointEntity
 
-// Reads and writes ordered location breadcrumbs.
+// Reads and writes ordered activity breadcrumbs and plan upload state.
 @Dao
 interface TrackPointDao {
-    // Adds one breadcrumb without replacing an existing sequence.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(point: TrackPointEntity): Long
 
-    // Finds the next sequence number for an activity.
     @Query("SELECT COALESCE(MAX(sequence), 0) + 1 FROM track_points WHERE activityId = :activityId")
     suspend fun getNextSequence(activityId: Long): Long
 
-    // Finds the next upload sequence for one live beacon.
-    @Query(
-        "SELECT COALESCE(MAX(beaconSequence), 0) + 1 FROM track_points " +
-            "WHERE beaconActivityId = :activityId",
-    )
-    suspend fun getNextBeaconSequence(activityId: Long): Long
+    @Query("SELECT COALESCE(MAX(beaconSequence), 0) + 1 FROM track_points WHERE beaconPlanId = :planId")
+    suspend fun getNextBeaconSequence(planId: Long): Long
 
-    // Adds a batch of breadcrumbs without replacing existing sequences.
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(points: List<TrackPointEntity>): List<Long>
 
-    // Loads a delay-eligible batch of uploadable, visible points.
+    // Loads delayed, visible points in upload order.
     @Query(
-        "SELECT * FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 " +
+        "SELECT * FROM track_points WHERE beaconPlanId = :planId AND hidden = 0 " +
             "AND uploadedAtMillis IS NULL AND recordedAtMillis <= :cutoffMillis " +
             "ORDER BY beaconSequence LIMIT :limit",
     )
-    suspend fun getUploadBatch(activityId: Long, cutoffMillis: Long, limit: Int): List<TrackPointEntity>
+    suspend fun getUploadBatch(planId: Long, cutoffMillis: Long, limit: Int): List<TrackPointEntity>
 
-    // Counts pending beacon points, including points held by the privacy delay.
-    @Query("SELECT COUNT(*) FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 AND uploadedAtMillis IS NULL")
-    suspend fun getPendingUploadCount(activityId: Long): Int
+    @Query("SELECT COUNT(*) FROM track_points WHERE beaconPlanId = :planId AND hidden = 0 AND uploadedAtMillis IS NULL")
+    suspend fun getPendingUploadCount(planId: Long): Int
 
-    // Marks an acknowledged beacon sequence batch as uploaded.
+    @Query("UPDATE track_points SET uploadedAtMillis = :uploadedAtMillis " +
+        "WHERE beaconPlanId = :planId AND beaconSequence IN (:sequences)")
+    suspend fun markUploaded(planId: Long, sequences: List<Long>, uploadedAtMillis: Long)
+
     @Query(
-        "UPDATE track_points SET uploadedAtMillis = :uploadedAtMillis " +
-            "WHERE beaconActivityId = :activityId AND beaconSequence IN (:sequences)",
+        "SELECT p.* FROM track_points p INNER JOIN activitys a ON a.id = :activityId " +
+            "WHERE p.beaconPlanId = a.planId AND p.hidden = 0 AND p.uploadedAtMillis IS NOT NULL " +
+            "ORDER BY p.uploadedAtMillis DESC LIMIT 1",
     )
-    suspend fun markUploaded(activityId: Long, sequences: List<Long>, uploadedAtMillis: Long)
-
-    // Finds a public beacon point for photo pinning after the server confirms upload.
-    @Query("SELECT * FROM track_points WHERE beaconActivityId = :activityId AND hidden = 0 " +
-        "AND uploadedAtMillis IS NOT NULL ORDER BY uploadedAtMillis DESC LIMIT 1")
     suspend fun getLatestUploadedPoint(activityId: Long): TrackPointEntity?
 
-    // Removes breadcrumbs belonging to an activity.
     @Query("DELETE FROM track_points WHERE activityId = :activityId")
     suspend fun deleteForActivity(activityId: Long)
 
-    // Clears beacon upload associations without erasing the recorded activity route.
-    @Query(
-        "UPDATE track_points SET beaconActivityId = NULL, beaconSequence = NULL, uploadedAtMillis = NULL " +
-            "WHERE beaconActivityId = :activityId",
-    )
-    suspend fun clearBeaconAssociation(activityId: Long)
+    // Clears only beacon metadata, preserving each activity route.
+    @Query("UPDATE track_points SET beaconActivityId = NULL, beaconPlanId = NULL, " +
+        "beaconSequence = NULL, uploadedAtMillis = NULL WHERE beaconPlanId = :planId")
+    suspend fun clearBeaconAssociation(planId: Long)
+
+    @Query("UPDATE track_points SET beaconActivityId = NULL, beaconPlanId = NULL, " +
+        "beaconSequence = NULL, uploadedAtMillis = NULL")
+    suspend fun clearAllBeaconAssociations()
 }

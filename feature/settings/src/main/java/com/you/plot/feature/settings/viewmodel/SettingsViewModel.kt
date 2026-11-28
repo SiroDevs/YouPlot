@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.data.repos.PreferencesRepo
 import com.you.plot.core.domain.entity.BeaconSetupPreferences
+import com.you.plot.core.domain.repos.AccountRepo
 import com.you.plot.feature.settings.utils.DEFAULT_SPEED_LIMITS
 import com.you.plot.feature.settings.utils.SettingsUiState
 import com.you.plot.feature.settings.utils.SportSpeedLimits
@@ -13,10 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val prefsRepo: PreferencesRepo,
+    private val accountRepo: AccountRepo,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -38,6 +43,15 @@ class SettingsViewModel @Inject constructor(
         )
     )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            accountRepo.loadAccount()
+            accountRepo.observeAccount().collect { profile ->
+                _state.update { it.copy(account = profile) }
+            }
+        }
+    }
 
     fun setNotificationsEnabled(enabled: Boolean) {
         prefsRepo.notificationsEnabled = enabled
@@ -74,6 +88,43 @@ class SettingsViewModel @Inject constructor(
                     maxSpeed
                 ))
             )
+        }
+    }
+
+    fun signIn(email: String, password: String) = accountAction {
+        accountRepo.signIn(email, password)
+    }
+
+    fun signUp(email: String, password: String, displayName: String) = accountAction {
+        val result = accountRepo.signUp(email, password, displayName)
+        _state.update { it.copy(accountNoticeVisible = result.requiresEmailConfirmation) }
+    }
+
+    fun signInWithGoogle(idToken: String, nonce: String?) = accountAction {
+        accountRepo.signInWithGoogle(idToken, nonce)
+    }
+
+    fun setDisplayName(displayName: String) = accountAction {
+        accountRepo.setDisplayName(displayName)
+    }
+
+    fun signOut() = accountAction { accountRepo.signOut() }
+    fun deleteAccount() = accountAction { accountRepo.deleteAccount() }
+    fun accountAuthenticationFailed() = _state.update { it.copy(accountErrorVisible = true) }
+    fun dismissAccountFeedback() = _state.update {
+        it.copy(accountErrorVisible = false, accountNoticeVisible = false)
+    }
+
+    private fun accountAction(action: suspend () -> Unit) = viewModelScope.launch {
+        _state.update { it.copy(accountBusy = true, accountErrorVisible = false, accountNoticeVisible = false) }
+        try {
+            action()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _state.update { it.copy(accountErrorVisible = true) }
+        } finally {
+            _state.update { it.copy(accountBusy = false) }
         }
     }
 

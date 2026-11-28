@@ -12,4 +12,5 @@ data class BeaconDashboardRow(
     @ColumnInfo(name = "beaconStatus") val beaconStatus: String,
     @ColumnInfo(name = "createdAtMillis") val createdAtMillis: Long,
     @ColumnInfo(name = "expiresAtMillis") val expiresAtMillis: Long,
+    @ColumnInfo(name = "shareUrl") val shareUrl: String,
 )

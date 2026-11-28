@@ -124,7 +124,7 @@ fun BeaconSharingControls(
 private fun chatModeLabel(mode: BeaconChatMode): Int = when (mode) {
     BeaconChatMode.OFF -> R.string.beacon_chat_off
     BeaconChatMode.OWNER_ONLY -> R.string.beacon_chat_owner_only
-    BeaconChatMode.VIEWERS -> R.string.beacon_chat_viewers
+    BeaconChatMode.MEMBERS -> R.string.beacon_chat_viewers
 }
 
 private const val SECONDS_PER_MINUTE = 60

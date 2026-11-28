@@ -3,6 +3,7 @@ package com.you.plot.feature.settings.utils
 import com.you.plot.core.common.entity.SportType
 import com.you.plot.core.data.repos.ThemeMode
 import com.you.plot.core.domain.entity.BeaconSetupPreferences
+import com.you.plot.core.domain.entity.AccountProfile
 
 data class SportSpeedLimits(
     val minSpeed: Float,
@@ -27,4 +28,8 @@ data class SettingsUiState(
     val sportSpeedLimits: Map<SportType, SportSpeedLimits> = DEFAULT_SPEED_LIMITS,
     val editingSpeedSport: SportType? = null,
     val beaconSetupPreferences: BeaconSetupPreferences = BeaconSetupPreferences(),
+    val account: AccountProfile? = null,
+    val accountBusy: Boolean = false,
+    val accountErrorVisible: Boolean = false,
+    val accountNoticeVisible: Boolean = false,
 )

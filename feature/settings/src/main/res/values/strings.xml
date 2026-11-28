@@ -37,4 +37,24 @@
     <string name="settings_miles_range">≈ %1$.1f – %2$.1f mph</string>
     <string name="settings_save">Save</string>
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_account_signed_out">Sign in to broadcast and manage your beacons.</string>
+    <string name="settings_account_sign_in">Sign in or create an account</string>
+    <string name="settings_account_sign_out">Sign out</string>
+    <string name="settings_account_delete">Delete account</string>
+    <string name="settings_account_delete_title">Delete your account?</string>
+    <string name="settings_account_delete_message">Your account and its server beacons, chat, and photos will be deleted. Local routes and activity history stay on this device.</string>
+    <string name="settings_account_change_name">Change display name</string>
+    <string name="settings_account_name">Display name</string>
+    <string name="settings_account_email">Email</string>
+    <string name="settings_account_password">Password</string>
+    <string name="settings_account_continue">Continue</string>
+    <string name="settings_account_create">Create account</string>
+    <string name="settings_account_google">Continue with Google</string>
+    <string name="settings_account_have_account">Already have an account? Sign in</string>
+    <string name="settings_account_need_account">New here? Create an account</string>
+    <string name="settings_account_error">Account request failed. Check your details and connection, then try again.</string>
+    <string name="settings_account_check_email">Check your email to confirm your account, then sign in.</string>
+    <string name="settings_account_confirm_delete">Delete account</string>
+    <string name="settings_account_cancel">Cancel</string>
 </resources>

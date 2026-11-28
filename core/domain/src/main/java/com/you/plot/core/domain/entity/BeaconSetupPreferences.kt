@@ -6,5 +6,5 @@ data class BeaconSetupPreferences(
     val delaySeconds: Int = 0,
     val showSpeed: Boolean = true,
     val expiresInHours: Int = 24,
-    val chatMode: BeaconChatMode = BeaconChatMode.VIEWERS,
+    val chatMode: BeaconChatMode = BeaconChatMode.MEMBERS,
 )

@@ -76,8 +76,12 @@ class BeaconPublisherTest {
         // Provides a live row for the publisher's lifecycle observation.
         override fun observeByActivityId(activityId: Long): Flow<BeaconEntity?> = flowOf(
             BeaconEntity(
-                activityId = activityId,
+                planId = activityId,
+                clientRef = "plan:$activityId",
+                ownerUserId = "owner-id",
                 remoteId = "remote-id",
+                slug = "test-slug",
+                shareUrl = "https://example.test/b/test-slug",
                 status = LIVE_STATUS,
                 createdAtMillis = 0L,
                 expiresAtMillis = 0L,
@@ -85,27 +89,39 @@ class BeaconPublisherTest {
                 lastUploadedSequence = 0L,
                 showSpeed = true,
                 delaySeconds = 0,
-                chatMode = "viewers",
+                chatMode = "members",
             ),
         )
 
         // Keeps unused DAO reads empty in this test fake.
         override suspend fun getByActivityId(activityId: Long): BeaconEntity? = null
 
+        override suspend fun getByPlanId(planId: Long): BeaconEntity? = null
+
+        override suspend fun getPlanIdForActivity(activityId: Long): Long? = null
+
         // Keeps unused DAO inserts inert in this test fake.
         override suspend fun upsert(beacon: BeaconEntity) = Unit
 
         // Keeps unused upload acknowledgements inert in this test fake.
-        override suspend fun markUploaded(activityId: Long, sequence: Long, updatedAtMillis: Long) = Unit
+        override suspend fun markUploaded(planId: Long, sequence: Long, updatedAtMillis: Long) = Unit
 
         // Keeps unused end-state updates inert in this test fake.
-        override suspend fun markEnded(activityId: Long, updatedAtMillis: Long) = Unit
+        override suspend fun markEnded(planId: Long, updatedAtMillis: Long) = Unit
 
         // Keeps unused entity updates inert in this test fake.
         override suspend fun update(beacon: BeaconEntity) = Unit
 
         // Keeps unused deletes inert in this test fake.
-        override suspend fun deleteForActivity(activityId: Long) = Unit
+        override suspend fun deleteForPlan(planId: Long) = Unit
+
+        override suspend fun deleteAll() = Unit
+
+        override suspend fun getNextSequence(planId: Long): Long? = null
+
+        override suspend fun advanceSequence(planId: Long, sequence: Long) = Unit
+
+        override suspend fun recoverSequence(planId: Long, sequence: Long) = Unit
     }
 }
 

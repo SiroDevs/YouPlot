@@ -48,7 +48,7 @@ fun BeaconSetupDialog(
     var showDelayOptions by remember { mutableStateOf(false) }
     var showExpiryOptions by remember { mutableStateOf(false) }
     var showChatModes by remember { mutableStateOf(false) }
-    val selectedChatMode = BeaconChatMode.entries.firstOrNull { it.value == chatMode } ?: BeaconChatMode.VIEWERS
+    val selectedChatMode = BeaconChatMode.entries.firstOrNull { it.value == chatMode } ?: BeaconChatMode.MEMBERS
 
     AlertDialog(
         shape = RoundedCornerShape(3.dp),
@@ -147,7 +147,7 @@ private fun expiryOptionLabel(hours: Int): Int = when (hours) {
 private fun chatModeLabel(mode: BeaconChatMode): Int = when (mode) {
     BeaconChatMode.OFF -> R.string.beacon_form_chat_off
     BeaconChatMode.OWNER_ONLY -> R.string.beacon_form_chat_owner_only
-    BeaconChatMode.VIEWERS -> R.string.beacon_form_chat_viewers
+    BeaconChatMode.MEMBERS -> R.string.beacon_form_chat_viewers
 }
 
 private const val MAX_ALIAS_LENGTH = 32

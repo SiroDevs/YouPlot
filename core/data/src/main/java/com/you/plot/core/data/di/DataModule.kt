@@ -1,6 +1,7 @@
 package com.you.plot.core.data.di
 
 import com.you.plot.core.data.impls.LocationRepoImpl
+import com.you.plot.core.data.impls.AccountRepoImpl
 import com.you.plot.core.data.impls.PlanRepoImpl
 import com.you.plot.core.data.impls.RouteRepoImpl
 import com.you.plot.core.data.impls.ActivityRepoImpl
@@ -11,11 +12,16 @@ import com.you.plot.core.data.impls.BeaconChatRepoImpl
 import com.you.plot.core.data.impls.BeaconMediaRepoImpl
 import com.you.plot.core.data.impls.BeaconUploadRepoImpl
 import com.you.plot.core.data.network.BeaconApiImpl
+import com.you.plot.core.data.network.SupabaseAccountApi
 import com.you.plot.core.data.network.BeaconChatApiImpl
 import com.you.plot.core.data.network.BeaconMediaApiImpl
-import com.you.plot.core.data.security.AndroidBeaconTokenStore
+import com.you.plot.core.data.security.AndroidAccountSessionStore
 import com.you.plot.core.data.work.WorkManagerBeaconFlushScheduler
 import com.you.plot.core.domain.repos.LocationRepo
+import com.you.plot.core.domain.repos.AccountRepo
+import com.you.plot.core.domain.repos.AccountSessionStore
+import com.you.plot.core.domain.repos.AccountSessionProvider
+import com.you.plot.core.domain.repos.AccountRemoteApi
 import com.you.plot.core.domain.repos.PlanRepo
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.repos.ActivityRepo
@@ -29,7 +35,6 @@ import com.you.plot.core.domain.repos.BeaconFlushScheduler
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import com.you.plot.core.domain.repos.BeaconChatRemoteApi
 import com.you.plot.core.domain.repos.BeaconMediaRemoteApi
-import com.you.plot.core.domain.repos.BeaconTokenStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -39,6 +44,18 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
+
+    @Binds @Singleton
+    abstract fun bindAccountRepo(impl: AccountRepoImpl): AccountRepo
+
+    @Binds @Singleton
+    abstract fun bindAccountSessionProvider(impl: AccountRepoImpl): AccountSessionProvider
+
+    @Binds @Singleton
+    abstract fun bindAccountSessionStore(impl: AndroidAccountSessionStore): AccountSessionStore
+
+    @Binds @Singleton
+    abstract fun bindAccountRemoteApi(impl: SupabaseAccountApi): AccountRemoteApi
 
     @Binds @Singleton
     abstract fun bindRouteRepo(impl: RouteRepoImpl): RouteRepo
@@ -91,7 +108,4 @@ abstract class DataModule {
     @Binds @Singleton
     abstract fun bindBeaconMediaRemoteApi(impl: BeaconMediaApiImpl): BeaconMediaRemoteApi
 
-    // Binds capability credential storage to Android Keystore encryption.
-    @Binds @Singleton
-    abstract fun bindBeaconTokenStore(impl: AndroidBeaconTokenStore): BeaconTokenStore
 }

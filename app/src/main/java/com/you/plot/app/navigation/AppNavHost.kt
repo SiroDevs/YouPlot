@@ -30,6 +30,7 @@ import com.you.plot.feature.tracker.view.screen.TrackerScreen
 @Composable
 fun AppNavHost(
     themeRepo: ThemeRepo,
+    requestGoogleIdToken: suspend () -> Pair<String, String?>,
 ) {
     val navController = rememberNavController()
 
@@ -199,6 +200,7 @@ fun AppNavHost(
                 viewModel = hiltViewModel(),
                 themeRepo = themeRepo,
                 onBack = { navController.popBackStack() },
+                requestGoogleIdToken = requestGoogleIdToken,
             )
         }
 

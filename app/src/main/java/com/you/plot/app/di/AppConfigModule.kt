@@ -23,4 +23,8 @@ object AppConfigModule {
     @Provides
     @Named("supabase_anon_key")
     fun provideSupabaseAnonKey(): String = BuildConfig.SupabaseAnonKey
+
+    @Provides
+    @Named("youplot_web_url")
+    fun provideYouPlotWebUrl(): String = BuildConfig.YouPlotWebUrl
 }

@@ -20,7 +20,6 @@ class BeaconUploadRepoImplTest {
         val repo = BeaconUploadRepoImpl(
             beaconDao,
             trackPoints,
-            FakeBeaconTokenStore(testCredentials()),
             remoteApi,
         )
 
@@ -28,7 +27,7 @@ class BeaconUploadRepoImplTest {
         assertEquals(listOf(50, 1), remoteApi.batches.map { it.size })
         assertEquals((1L..51L).toList(), remoteApi.batches.flatten().map { it.sequence })
         assertEquals(51L, beaconDao.beacon?.lastUploadedSequence)
-        assertEquals(0, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+        assertEquals(0, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
         assertNull(remoteApi.batches.flatten().first().speedMetersPerSecond)
     }
 
@@ -40,13 +39,12 @@ class BeaconUploadRepoImplTest {
         val repo = BeaconUploadRepoImpl(
             FakeBeaconDao(testLiveBeacon(delaySeconds = 60)),
             trackPoints,
-            FakeBeaconTokenStore(testCredentials()),
             remoteApi,
         )
 
         assertEquals(BeaconFlushResult.WAITING_FOR_DELAY, repo.flush(TEST_ACTIVITY_ID))
         assertEquals(0, remoteApi.batches.size)
-        assertEquals(1, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+        assertEquals(1, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
     }
 
     // Leaves a batch unacknowledged when the server requests a retry.
@@ -59,14 +57,13 @@ class BeaconUploadRepoImplTest {
         val repo = BeaconUploadRepoImpl(
             FakeBeaconDao(testLiveBeacon()),
             trackPoints,
-            FakeBeaconTokenStore(testCredentials()),
             remoteApi,
         )
 
         val thrown = runCatching { repo.flush(TEST_ACTIVITY_ID) }.exceptionOrNull()
 
         assertSame(remoteApi.failure, thrown)
-        assertEquals(1, trackPoints.getPendingUploadCount(TEST_ACTIVITY_ID))
+        assertEquals(1, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
         assertNull(trackPoints.points.single().uploadedAtMillis)
     }
 }

@@ -198,9 +198,6 @@ fun TrackerScreen(
                 onDeleteBeaconMedia = { id ->
                     viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Delete(id))
                 },
-                onSetBeaconGalleryEnabled = { enabled ->
-                    viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.SetGalleryEnabled(enabled))
-                },
                 needsRuntimePermissions = !state.locationPermissionGranted || !state.notificationPermissionGranted,
                 onRequestPermissions = viewModel::showPermissionRationale,
                 modifier = Modifier.padding(padding),
