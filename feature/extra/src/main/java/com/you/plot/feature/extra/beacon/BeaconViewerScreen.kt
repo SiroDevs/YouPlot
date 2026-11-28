@@ -39,6 +39,7 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
     val viewerUrl = rememberSaveable { mutableStateOf<String?>(null) }
     val error = rememberSaveable { mutableStateOf(false) }
     val loadFailed = rememberSaveable { mutableStateOf(false) }
+    val loading = rememberSaveable { mutableStateOf(false) }
     val webViewState = remember { mutableStateOf<WebView?>(null) }
 
     DisposableEffect(Unit) {
@@ -81,6 +82,8 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
                 Button(onClick = {
                     viewerUrl.value = validateBeaconUrl(input.value, baseOrigin)
                     error.value = viewerUrl.value == null
+                    loadFailed.value = false
+                    loading.value = viewerUrl.value != null
                 }, enabled = input.value.isNotBlank()) {
                     Text(stringResource(R.string.beacon_viewer_open))
                 }
@@ -98,7 +101,15 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
                             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             settings.safeBrowsingEnabled = true
                             webChromeClient = WebChromeClient()
-                            webViewClient = restrictedClient(baseOrigin) { loadFailed.value = true }
+                            webViewClient = restrictedClient(
+                                baseOrigin,
+                                onLoadStarted = { loading.value = true },
+                                onLoadFinished = { loading.value = false },
+                                onLoadFailure = {
+                                    loading.value = false
+                                    loadFailed.value = true
+                                },
+                            )
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                         }
                     },
@@ -106,6 +117,7 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
                         if (view.url != viewerUrl.value) view.loadUrl(requireNotNull(viewerUrl.value))
                     }
                 )
+                if (loading.value && !loadFailed.value) BeaconViewerLoadingSkeleton()
                 if (loadFailed.value) Text(
                     stringResource(R.string.beacon_viewer_load_failed),
                     Modifier.align(Alignment.TopCenter).padding(12.dp),
@@ -116,9 +128,18 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
 }
 
 // Keeps WebView navigation inside the configured beacon page and reports load failures.
-private fun restrictedClient(origin: String, onLoadFailure: () -> Unit) = object : WebViewClient() {
+private fun restrictedClient(
+    origin: String,
+    onLoadStarted: () -> Unit,
+    onLoadFinished: () -> Unit,
+    onLoadFailure: () -> Unit,
+) = object : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
         !isBeaconPath(request.url, origin)
+
+    override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) = onLoadStarted()
+
+    override fun onPageFinished(view: WebView, url: String?) = onLoadFinished()
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
         if (request.isForMainFrame) onLoadFailure()

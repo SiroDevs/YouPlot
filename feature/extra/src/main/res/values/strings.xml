@@ -7,4 +7,5 @@
     <string name="beacon_viewer_invalid_link">Enter a valid YouPlot beacon link from the configured web app.</string>
     <string name="beacon_viewer_missing_web_url">Set YOUPLOT_WEB_URL in local.properties or your build environment to enable beacon viewing.</string>
     <string name="beacon_viewer_load_failed">This beacon could not be loaded. Check the link and your connection.</string>
+    <string name="beacon_viewer_loading">Loading live beacon</string>
 </resources>
