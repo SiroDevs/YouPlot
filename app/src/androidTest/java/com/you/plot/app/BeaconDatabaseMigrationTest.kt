@@ -137,6 +137,7 @@ class BeaconDatabaseMigrationTest {
                 expiresAtMillis = 100_000L,
                 updatedAtMillis = 1L,
                 lastUploadedSequence = 0L,
+                nextSequence = 1L,
                 showSpeed = true,
                 delaySeconds = 60,
                 chatMode = "members",

@@ -87,6 +87,7 @@ class BeaconPublisherTest {
                 expiresAtMillis = 0L,
                 updatedAtMillis = 0L,
                 lastUploadedSequence = 0L,
+                nextSequence = 1L,
                 showSpeed = true,
                 delaySeconds = 0,
                 chatMode = "members",

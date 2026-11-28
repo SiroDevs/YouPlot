@@ -91,7 +91,7 @@ class BeaconLifecycleRepositoryTest {
         remoteId = "remote", slug = "abcdefghijklmnopqrstuv",
         shareUrl = "https://example.com/b/abcdefghijklmnopqrstuv", status = "live",
         createdAtMillis = 1L, expiresAtMillis = System.currentTimeMillis() + 60_000L,
-        updatedAtMillis = 1L, lastUploadedSequence = 0L, showSpeed = true,
+        updatedAtMillis = 1L, lastUploadedSequence = 0L, nextSequence = 1L, showSpeed = true,
         delaySeconds = 0, chatMode = "members",
     )
 

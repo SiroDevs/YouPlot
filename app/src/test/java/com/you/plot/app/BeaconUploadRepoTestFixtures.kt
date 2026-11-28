@@ -31,6 +31,7 @@ internal fun testLiveBeacon(delaySeconds: Int = 0, showSpeed: Boolean = true) = 
     expiresAtMillis = Long.MAX_VALUE,
     updatedAtMillis = 0L,
     lastUploadedSequence = 0L,
+    nextSequence = 1L,
     showSpeed = showSpeed,
     delaySeconds = delaySeconds,
     chatMode = BeaconChatMode.MEMBERS.value,
