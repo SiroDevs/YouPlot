@@ -127,7 +127,11 @@ class BeaconApiImpl @Inject constructor(
         val text = response.bodyAsText()
         if (response.status.value !in 200..299) {
             val code = runCatching { JSONObject(text).optString("error") }.getOrDefault("request_failed")
-            throw BeaconApiException(response.status.value, code)
+            throw BeaconApiException(
+                response.status.value,
+                code,
+                parseRetryAfterMillis(response.headers["Retry-After"]),
+            )
         }
         return text
     }

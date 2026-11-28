@@ -66,4 +66,19 @@ class BeaconUploadRepoImplTest {
         assertEquals(1, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
         assertNull(trackPoints.points.single().uploadedAtMillis)
     }
+
+    // Drops a permanently rejected client batch so the publisher cannot retry it forever.
+    @Test
+    fun flushAcknowledgesRejectedClientBatch() = runBlocking {
+        val trackPoints = FakeTrackPointDao(mutableListOf(testTrackPoint(1L, 1L)))
+        val remoteApi = RecordingBeaconRemoteApi().apply {
+            failure = BeaconApiException(400, "invalid_points")
+        }
+        val beaconDao = FakeBeaconDao(testLiveBeacon())
+        val repo = BeaconUploadRepoImpl(beaconDao, trackPoints, remoteApi)
+
+        assertEquals(BeaconFlushResult.DRAINED, repo.flush(TEST_ACTIVITY_ID))
+        assertEquals(0, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
+        assertEquals(1L, beaconDao.beacon?.lastUploadedSequence)
+    }
 }

@@ -4,6 +4,7 @@ import com.you.plot.core.common.entity.ActivityStatus
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.entity.LatLng
 import com.you.plot.core.common.utils.TrackingLocationSamplingPolicy
+import com.you.plot.core.data.network.parseRetryAfterMillis
 import com.you.plot.core.data.privacy.PrivacyZoneFilter
 import com.you.plot.core.database.model.StartPointEntity
 import com.you.plot.core.domain.entity.ActivityActivity
@@ -150,6 +151,14 @@ class BeaconCoreRulesTest {
         assertEquals(10_000L, TrackingLocationSamplingPolicy.uploadCadenceMillis(fix(
             0.0, 0.0, speed = 3f, battery = 15,
         )))
+    }
+
+    // Parses both standard Retry-After formats and ignores past deadlines.
+    @Test
+    fun retryAfterParsesSecondsAndDates() {
+        assertEquals(30_000L, parseRetryAfterMillis("30", nowMillis = 0L))
+        assertEquals(30_000L, parseRetryAfterMillis("Thu, 01 Jan 1970 00:00:30 GMT", nowMillis = 0L))
+        assertEquals(0L, parseRetryAfterMillis("Thu, 01 Jan 1970 00:00:30 GMT", nowMillis = 30_000L))
     }
 
     // Builds a realistic service location fix for rule checks.

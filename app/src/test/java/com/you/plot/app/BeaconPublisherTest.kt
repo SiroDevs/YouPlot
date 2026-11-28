@@ -1,6 +1,7 @@
 package com.you.plot.app
 
 import com.you.plot.core.common.entity.GeoFix
+import com.you.plot.core.data.network.BeaconApiException
 import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.database.model.BeaconDashboardRow
 import com.you.plot.core.database.model.BeaconEntity
@@ -46,6 +47,31 @@ class BeaconPublisherTest {
         publisher.stop()
     }
 
+    // Waits for the server's Retry-After window before repeating a rate-limited upload.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun publisherHonorsRetryAfterMinimum() = runTest {
+        val uploadRepo = RecordingBeaconUploadRepo(BeaconApiException(
+            statusCode = 429,
+            errorCode = "rate_limited",
+            retryAfterMillis = 30_000L,
+        ))
+        val publisher = BeaconPublisher(LiveBeaconDao(), FlushBeaconPointsUseCase(uploadRepo))
+        publisher.start(backgroundScope, ACTIVITY_ID)
+        runCurrent()
+
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertEquals(1, uploadRepo.flushCount)
+        advanceTimeBy(39_999L)
+        runCurrent()
+        assertEquals(1, uploadRepo.flushCount)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertEquals(2, uploadRepo.flushCount)
+        publisher.stop()
+    }
+
     // Creates a minimal location fix for movement cadence checks.
     private fun fix(speedMetersPerSecond: Float) = GeoFix(
         latitude = 0.0,
@@ -58,12 +84,13 @@ class BeaconPublisherTest {
     )
 
     // Records foreground flushes without network or database work.
-    private class RecordingBeaconUploadRepo : BeaconUploadRepo {
+    private class RecordingBeaconUploadRepo(private val failure: Exception? = null) : BeaconUploadRepo {
         var flushCount = 0
 
         // Counts flush requests made by the foreground publisher.
         override suspend fun flush(activityId: Long): BeaconFlushResult {
             flushCount += 1
+            failure?.let { throw it }
             return BeaconFlushResult.DRAINED
         }
     }

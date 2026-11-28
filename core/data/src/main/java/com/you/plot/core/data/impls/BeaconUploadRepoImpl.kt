@@ -50,6 +50,7 @@ class BeaconUploadRepoImpl @Inject constructor(
                     exception.statusCode == HTTP_UNAUTHORIZED -> throw exception
                     exception.statusCode == HTTP_TOO_MANY_REQUESTS ||
                         exception.statusCode == HTTP_REQUEST_TIMEOUT || exception.statusCode >= 500 -> throw exception
+                    exception.statusCode in CLIENT_ERROR_RANGE -> Unit
                     else -> throw exception
                 }
             }
@@ -89,3 +90,4 @@ private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_CONFLICT = 409
 private const val HTTP_GONE = 410
+private val CLIENT_ERROR_RANGE = 400..499

@@ -2,6 +2,7 @@ package com.you.plot.feature.tracker.service
 
 import com.you.plot.core.common.entity.GeoFix
 import com.you.plot.core.common.utils.TrackingLocationSamplingPolicy
+import com.you.plot.core.data.network.BeaconApiException
 import com.you.plot.core.database.daos.BeaconDao
 import com.you.plot.core.domain.usecase.tracker.FlushBeaconPointsUseCase
 import kotlinx.coroutines.CancellationException
@@ -48,8 +49,9 @@ class BeaconPublisher @Inject constructor(
                             retryDelayMs = INITIAL_RETRY_DELAY_MS
                         } catch (cancelled: CancellationException) {
                             throw cancelled
-                        } catch (_: Exception) {
-                            delay(retryDelayMs)
+                        } catch (exception: Exception) {
+                            val serverDelay = (exception as? BeaconApiException)?.retryAfterMillis
+                            delay(maxOf(retryDelayMs, serverDelay ?: 0L))
                             retryDelayMs = (retryDelayMs * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
                         }
                     }
