@@ -12,10 +12,12 @@ import com.you.plot.core.database.model.PlanEntity
 import com.you.plot.core.database.model.RouteEntity
 import com.you.plot.core.database.model.TrackPointEntity
 import com.you.plot.core.domain.entity.BeaconCreateRequest
+import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.entity.BeaconUploadPoint
+import com.you.plot.core.domain.entity.AccountProfile
 import com.you.plot.core.domain.entity.AccountSession
 import com.you.plot.core.domain.repos.AccountSessionStore
 import com.you.plot.core.domain.repos.BeaconFlushScheduler
@@ -29,6 +31,56 @@ import org.junit.runner.RunWith
 // Verifies deleting a beacon revokes its link while retaining activity points.
 @RunWith(AndroidJUnit4::class)
 class BeaconLifecycleRepositoryTest {
+    // Resumes one plan beacon after its previous activity was paused.
+    @Test
+    fun createResumesPausedPlanBeaconAndRecoversSequence() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val (planId, activityId) = insertActivity(database)
+        database.beaconDao().upsert(beaconEntity(planId).copy(status = "paused"))
+        val remoteApi = RecordingBeaconRemoteApi().apply {
+            credentials = BeaconCredentials(
+                remoteId = "remote",
+                slug = "abcdefghijklmnopqrstuv",
+                shareUrl = "https://example.com/b/abcdefghijklmnopqrstuv",
+                expiresAtMillis = System.currentTimeMillis() + 120_000L,
+                existing = true,
+                status = "live",
+            )
+            lastSequence = 7L
+        }
+        val accountStore = object : AccountSessionStore {
+            override suspend fun get() = AccountSession(
+                accessToken = "access",
+                refreshToken = "refresh",
+                expiresAtMillis = Long.MAX_VALUE,
+                profile = AccountProfile("owner-id", "owner@example.com", "Owner"),
+            )
+            override suspend fun save(session: AccountSession) = Unit
+            override suspend fun clear() = Unit
+        }
+        val repository = BeaconLifecycleRepoImpl(
+            database,
+            database.beaconDao(),
+            remoteApi,
+            accountStore,
+            object : BeaconFlushScheduler {
+                override fun enqueue(activityId: Long, initialDelayMs: Long) = Unit
+            },
+        )
+
+        repository.create(activityId, BeaconCreateRequest(alias = "Owner"))
+
+        val resumed = database.beaconDao().getByPlanId(planId)
+        assertEquals("plan:$planId", remoteApi.createdClientRef)
+        assertEquals(1, remoteApi.createCalls)
+        assertEquals("live", resumed?.status)
+        assertEquals(8L, resumed?.nextSequence)
+        database.close()
+    }
+
     @Test
     fun deleteRevokesLinkAndPreservesRecordedPoints() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(
@@ -110,12 +162,20 @@ private object EmptyAccountSessionStore : AccountSessionStore {
 
 // Records owner-session deletion calls made by the lifecycle repository.
 private class RecordingBeaconRemoteApi : BeaconRemoteApi {
+    var credentials: BeaconCredentials? = null
+    var createdClientRef: String? = null
+    var createCalls = 0
+    var lastSequence = 0L
     var endedBeaconId: String? = null
     var retentionHours: Int? = null
     var endCalls = 0
 
-    override suspend fun create(clientRef: String, request: BeaconCreateRequest) = error("Unexpected create")
-    override suspend fun getLastSequence(beaconId: String) = 0L
+    override suspend fun create(clientRef: String, request: BeaconCreateRequest): BeaconCredentials {
+        createCalls++
+        createdClientRef = clientRef
+        return requireNotNull(credentials)
+    }
+    override suspend fun getLastSequence(beaconId: String) = lastSequence
     override suspend fun resetLink(beaconId: String) = BeaconShareLink("slug", "https://example.com/b/slug")
     override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
     override suspend fun end(beaconId: String, retentionHours: Int): Long? {

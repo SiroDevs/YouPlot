@@ -34,7 +34,7 @@ class BeaconLifecycleRepoImpl @Inject constructor(
         require(activityId > 0L) { "Activity id is invalid." }
         val planId = requireNotNull(beaconDao.getPlanIdForActivity(activityId)) { "Plan is unavailable." }
         val previous = beaconDao.getByPlanId(planId)
-        require(previous?.status !in ACTIVE_BEACON_STATUSES) { "Plan already has a live beacon." }
+        require(previous?.status != BeaconPublishStatus.LIVE.value) { "Plan already has a live beacon." }
         val account = requireNotNull(accountSessionStore.get()) { "Sign in to broadcast from this plan." }
         val clientRef = previous?.clientRef?.takeIf(String::isNotBlank) ?: "plan:$planId"
         val credentials = remoteApi.create(clientRef, request)
@@ -157,4 +157,3 @@ private fun BeaconEntity.toLocalState() = BeaconLocalState(
 )
 
 private fun now() = System.currentTimeMillis()
-private val ACTIVE_BEACON_STATUSES = setOf(BeaconPublishStatus.LIVE.value, BeaconPublishStatus.PAUSED.value)
