@@ -188,6 +188,9 @@ internal class RecordingBeaconRemoteApi : BeaconRemoteApi {
     // Accepts state updates without network access.
     override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
 
+    // Accepts stats-only updates without changing beacon state.
+    override suspend fun updateStats(beaconId: String, stats: BeaconStats) = Unit
+
     // Accepts end requests without network access.
     override suspend fun end(beaconId: String, retentionHours: Int): Long? = null
 

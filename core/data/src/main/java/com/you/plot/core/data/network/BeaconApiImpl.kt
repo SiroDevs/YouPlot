@@ -89,6 +89,16 @@ class BeaconApiImpl @Inject constructor(
         check(response.optString("status") == status.value)
     }
 
+    override suspend fun updateStats(beaconId: String, stats: BeaconStats) {
+        stats.requireValid()
+        val response = JSONObject(authorizedRequest { token ->
+            post("/functions/v1/beacon-state", token, JSONObject()
+                .put("beacon_id", beaconId)
+                .put("stats", stats.toJson()))
+        })
+        check(response.optString("status") in BEACON_STATUSES)
+    }
+
     override suspend fun end(beaconId: String, retentionHours: Int): Long? {
         require(retentionHours in RETENTION_HOURS)
         val response = JSONObject(authorizedRequest { token ->
@@ -156,6 +166,7 @@ private const val MAX_BEACON_LIFETIME_HOURS = 720
 private const val MAX_UPLOAD_POINTS = 100
 private val RETENTION_HOURS = setOf(0, 1, 24, 168, 720)
 private val CHAT_MODES = setOf("off", "owner_only", "members")
+private val BEACON_STATUSES = setOf("live", "paused")
 private val SLUG_PATTERN = Regex("^[A-Za-z0-9_-]{22}$")
 
 private fun JSONObject.requiredString(key: String): String = optString(key).takeIf(String::isNotBlank)

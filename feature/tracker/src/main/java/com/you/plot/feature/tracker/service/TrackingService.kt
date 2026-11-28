@@ -117,7 +117,6 @@ class TrackingService : Service() {
                 beaconPublisher.start(serviceScope, activityId)
                 locationRepository.getGeoFixUpdates(TrackingLocationSamplingPolicy.MOVING_INTERVAL_MS).collect { fix ->
                     if (!geoFixFilter.accept(fix)) return@collect
-                    beaconPublisher.onFix(fix)
                     val location = LatLng(fix.latitude, fix.longitude)
                     val updated = activityMutex.withLock {
                         recordTrackPointUseCase(activityId, fix)
@@ -137,6 +136,7 @@ class TrackingService : Service() {
                         stopService()
                         return@collect
                     }
+                    beaconPublisher.onFix(fix, updated)
 
                     val pendingStop = updated.pendingStopWaypointId
                         ?.let { id -> updated.waypointProgress.firstOrNull { it.waypoint.id == id } }

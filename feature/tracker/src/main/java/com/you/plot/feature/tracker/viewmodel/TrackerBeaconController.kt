@@ -6,7 +6,6 @@ import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.repos.BeaconChatRepo
-import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.core.domain.repos.RouteRepo
 import com.you.plot.core.domain.usecase.tracker.CreateBeaconUseCase
@@ -15,6 +14,7 @@ import com.you.plot.core.domain.usecase.tracker.GetBeaconCredentialsUseCase
 import com.you.plot.core.domain.usecase.tracker.ObserveBeaconStateUseCase
 import com.you.plot.core.domain.usecase.tracker.SetBeaconStateUseCase
 import com.you.plot.core.domain.usecase.tracker.ResetBeaconLinkUseCase
+import com.you.plot.feature.tracker.service.BeaconStatsFactory
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +30,7 @@ class TrackerBeaconController @Inject constructor(
     private val resetBeaconLink: ResetBeaconLinkUseCase,
     private val routeRepo: RouteRepo,
     private val chatRepo: BeaconChatRepo,
+    private val statsFactory: BeaconStatsFactory,
 ) {
     // Combines public local status with the encrypted share link for display.
     fun observe(activityId: Long): Flow<TrackerBeaconUiState?> =
@@ -73,20 +74,15 @@ class TrackerBeaconController @Inject constructor(
                 },
             ),
         )
+        setBeaconState(activity.id, BeaconPublishStatus.LIVE, statsFactory.create(activity))
     }
 
     // Changes viewer access while publishing safe current activity statistics.
     suspend fun setState(activity: ActivityActivity, status: BeaconPublishStatus) {
-        val nextWaypoint = activity.waypointProgress.firstOrNull { !it.isReached && !it.wasSkipped }
         setBeaconState(
             activityId = activity.id,
             status = status,
-            stats = BeaconStats(
-                distanceKm = activity.distCovered,
-                elapsedSeconds = activity.elapsedTime,
-                etaMillis = activity.estimatedCompletion,
-                nextWaypoint = nextWaypoint?.waypoint?.name,
-            ),
+            stats = statsFactory.create(activity),
         )
     }
 

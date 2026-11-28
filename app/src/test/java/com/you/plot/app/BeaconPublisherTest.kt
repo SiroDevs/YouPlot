@@ -8,7 +8,9 @@ import com.you.plot.core.database.model.BeaconEntity
 import com.you.plot.core.domain.repos.BeaconFlushResult
 import com.you.plot.core.domain.repos.BeaconUploadRepo
 import com.you.plot.core.domain.usecase.tracker.FlushBeaconPointsUseCase
+import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.feature.tracker.service.BeaconPublisher
+import com.you.plot.feature.tracker.service.BeaconStatsPublisher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -28,14 +30,15 @@ class BeaconPublisherTest {
         val publisher = BeaconPublisher(
             LiveBeaconDao(),
             FlushBeaconPointsUseCase(uploadRepo),
+            NO_OP_STATS_PUBLISHER,
         )
         publisher.start(backgroundScope, ACTIVITY_ID)
         runCurrent()
 
-        publisher.onFix(fix(speedMetersPerSecond = 0.1f))
+        publisher.onFix(fix(speedMetersPerSecond = 0.1f), activity())
         runCurrent()
         advanceTimeBy(5_000L)
-        publisher.onFix(fix(speedMetersPerSecond = 1f))
+        publisher.onFix(fix(speedMetersPerSecond = 1f), activity())
         runCurrent()
         advanceTimeBy(9_999L)
         runCurrent()
@@ -56,7 +59,11 @@ class BeaconPublisherTest {
             errorCode = "rate_limited",
             retryAfterMillis = 30_000L,
         ))
-        val publisher = BeaconPublisher(LiveBeaconDao(), FlushBeaconPointsUseCase(uploadRepo))
+        val publisher = BeaconPublisher(
+            LiveBeaconDao(),
+            FlushBeaconPointsUseCase(uploadRepo),
+            NO_OP_STATS_PUBLISHER,
+        )
         publisher.start(backgroundScope, ACTIVITY_ID)
         runCurrent()
 
@@ -82,6 +89,9 @@ class BeaconPublisherTest {
         altitudeMeters = null,
         recordedAtMillis = 1_000L,
     )
+
+    // Creates an activity that should not publish stats during cadence tests.
+    private fun activity() = ActivityActivity(planId = ACTIVITY_ID, routeId = 1L)
 
     // Records foreground flushes without network or database work.
     private class RecordingBeaconUploadRepo(private val failure: Exception? = null) : BeaconUploadRepo {
@@ -152,6 +162,8 @@ class BeaconPublisherTest {
         override suspend fun recoverSequence(planId: Long, sequence: Long) = Unit
     }
 }
+
+private val NO_OP_STATS_PUBLISHER = BeaconStatsPublisher { }
 
 private const val ACTIVITY_ID = 7L
 private const val LIVE_STATUS = "live"

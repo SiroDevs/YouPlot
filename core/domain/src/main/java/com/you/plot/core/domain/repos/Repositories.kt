@@ -118,6 +118,7 @@ interface BeaconLifecycleRepo {
     fun observeState(activityId: Long): Flow<BeaconLocalState?>
     fun observeDashboard(): Flow<List<BeaconDashboardItem>>
     suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
+    suspend fun updateStats(activityId: Long, stats: BeaconStats)
     suspend fun end(activityId: Long, retentionHours: Int)
     suspend fun delete(activityId: Long)
 }
@@ -128,6 +129,7 @@ interface BeaconRemoteApi {
     suspend fun getLastSequence(beaconId: String): Long
     suspend fun resetLink(beaconId: String): BeaconShareLink
     suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?)
+    suspend fun updateStats(beaconId: String, stats: BeaconStats)
     suspend fun end(beaconId: String, retentionHours: Int): Long?
     suspend fun uploadPoints(beaconId: String, points: List<BeaconUploadPoint>): Int
 }

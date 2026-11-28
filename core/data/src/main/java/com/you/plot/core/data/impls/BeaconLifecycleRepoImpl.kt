@@ -96,6 +96,13 @@ class BeaconLifecycleRepoImpl @Inject constructor(
         if (status == BeaconPublishStatus.LIVE) beaconFlushScheduler.enqueue(activityId)
     }
 
+    override suspend fun updateStats(activityId: Long, stats: BeaconStats) {
+        val beacon = requireBeacon(activityId)
+        if (beacon.status == BeaconPublishStatus.LIVE.value) {
+            remoteApi.updateStats(beacon.remoteId, stats)
+        }
+    }
+
     override suspend fun end(activityId: Long, retentionHours: Int) {
         val beacon = requireBeacon(activityId)
         val endedAt = now()

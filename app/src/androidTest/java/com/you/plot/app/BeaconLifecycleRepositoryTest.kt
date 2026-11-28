@@ -81,6 +81,33 @@ class BeaconLifecycleRepositoryTest {
         database.close()
     }
 
+    // Keeps progress updates from reviving a beacon after the owner paused it.
+    @Test
+    fun statsUpdateDoesNotResumePausedBeacon() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val (planId, activityId) = insertActivity(database)
+        database.beaconDao().upsert(beaconEntity(planId).copy(status = "paused"))
+        val remoteApi = RecordingBeaconRemoteApi()
+        val repository = BeaconLifecycleRepoImpl(
+            database,
+            database.beaconDao(),
+            remoteApi,
+            EmptyAccountSessionStore,
+            object : BeaconFlushScheduler {
+                override fun enqueue(activityId: Long, initialDelayMs: Long) = Unit
+            },
+        )
+
+        repository.updateStats(activityId, BeaconStats(distanceKm = 1.0, elapsedSeconds = 60L))
+
+        assertEquals(0, remoteApi.statsUpdateCalls)
+        assertEquals("paused", database.beaconDao().getByPlanId(planId)?.status)
+        database.close()
+    }
+
     @Test
     fun deleteRevokesLinkAndPreservesRecordedPoints() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(
@@ -166,6 +193,7 @@ private class RecordingBeaconRemoteApi : BeaconRemoteApi {
     var createdClientRef: String? = null
     var createCalls = 0
     var lastSequence = 0L
+    var statsUpdateCalls = 0
     var endedBeaconId: String? = null
     var retentionHours: Int? = null
     var endCalls = 0
@@ -178,6 +206,7 @@ private class RecordingBeaconRemoteApi : BeaconRemoteApi {
     override suspend fun getLastSequence(beaconId: String) = lastSequence
     override suspend fun resetLink(beaconId: String) = BeaconShareLink("slug", "https://example.com/b/slug")
     override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
+    override suspend fun updateStats(beaconId: String, stats: BeaconStats) { statsUpdateCalls++ }
     override suspend fun end(beaconId: String, retentionHours: Int): Long? {
         endCalls++
         endedBeaconId = beaconId

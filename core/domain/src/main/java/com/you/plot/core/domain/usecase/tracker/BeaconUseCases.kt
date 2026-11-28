@@ -66,6 +66,15 @@ class SetBeaconStateUseCase @Inject constructor(
     ) = beaconLifecycleRepo.setState(activityId, status, stats)
 }
 
+// Publishes updated activity statistics without changing beacon visibility state.
+class UpdateBeaconStatsUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Updates viewer progress while preserving a paused or live state.
+    suspend operator fun invoke(activityId: Long, stats: BeaconStats) =
+        beaconLifecycleRepo.updateStats(activityId, stats)
+}
+
 // Ends a beacon and applies the selected viewer retention window.
 class EndBeaconUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
