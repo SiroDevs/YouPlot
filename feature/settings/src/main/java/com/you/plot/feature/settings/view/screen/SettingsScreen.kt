@@ -188,14 +188,15 @@ fun SettingsScreen(
 
             SettingsFooterSections(
                 state = state,
-                onSignIn = viewModel::signIn,
-                onSignUp = viewModel::signUp,
+                onRequestEmailCode = viewModel::requestEmailCode,
+                onVerifyEmailCode = viewModel::verifyEmailCode,
                 onGoogleSignIn = viewModel::signInWithGoogle,
                 requestGoogleIdToken = requestGoogleIdToken,
                 onSetDisplayName = viewModel::setDisplayName,
                 onSignOut = viewModel::signOut,
                 onDeleteAccount = viewModel::deleteAccount,
                 onAuthFailure = viewModel::accountAuthenticationFailed,
+                onDismissAccountFeedback = viewModel::dismissAccountFeedback,
                 onNotificationsChanged = viewModel::setNotificationsEnabled,
             )
 

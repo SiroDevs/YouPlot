@@ -16,26 +16,28 @@ import com.you.plot.feature.settings.utils.SettingsUiState
 @Composable
 fun SettingsFooterSections(
     state: SettingsUiState,
-    onSignIn: (String, String) -> Unit,
-    onSignUp: (String, String, String) -> Unit,
+    onRequestEmailCode: (String) -> Unit,
+    onVerifyEmailCode: (String, String) -> Unit,
     onGoogleSignIn: (String, String?) -> Unit,
     requestGoogleIdToken: suspend () -> Pair<String, String?>,
     onSetDisplayName: (String) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onAuthFailure: () -> Unit,
+    onDismissAccountFeedback: () -> Unit,
     onNotificationsChanged: (Boolean) -> Unit,
 ) {
     AccountSettingsSection(
         state = state,
-        onSignIn = onSignIn,
-        onSignUp = onSignUp,
+        onRequestEmailCode = onRequestEmailCode,
+        onVerifyEmailCode = onVerifyEmailCode,
         onGoogleSignIn = onGoogleSignIn,
         requestGoogleIdToken = requestGoogleIdToken,
         onSetDisplayName = onSetDisplayName,
         onSignOut = onSignOut,
         onDeleteAccount = onDeleteAccount,
         onAuthFailure = onAuthFailure,
+        onDismissAccountFeedback = onDismissAccountFeedback,
     )
     InfoSection(stringResource(R.string.settings_notifications)) {
         ToggleItem(

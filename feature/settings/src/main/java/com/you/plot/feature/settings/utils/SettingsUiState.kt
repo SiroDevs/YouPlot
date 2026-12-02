@@ -31,5 +31,5 @@ data class SettingsUiState(
     val account: AccountProfile? = null,
     val accountBusy: Boolean = false,
     val accountErrorVisible: Boolean = false,
-    val accountNoticeVisible: Boolean = false,
+    val accountCodeEmail: String? = null,
 )

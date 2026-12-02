@@ -6,7 +6,6 @@ import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.ActivityPlan
 import com.you.plot.core.domain.entity.AccountProfile
 import com.you.plot.core.domain.entity.AccountSession
-import com.you.plot.core.domain.entity.AccountSignUpResult
 import com.you.plot.core.domain.entity.BeaconCreateRequest
 import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconCredentials
@@ -75,11 +74,10 @@ interface LocationRepo {
 interface AccountRepo {
     fun observeAccount(): Flow<AccountProfile?>
     suspend fun loadAccount()
-    suspend fun signUp(email: String, password: String, displayName: String): AccountSignUpResult
-    suspend fun signIn(email: String, password: String): AccountProfile
+    suspend fun requestSignInCode(email: String)
+    suspend fun verifySignInCode(email: String, code: String): AccountProfile
     suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountProfile
     suspend fun setDisplayName(displayName: String)
-    suspend fun completeAuthCallback(uri: String)
     suspend fun signOut()
     suspend fun deleteAccount()
 }
@@ -95,8 +93,8 @@ interface AccountSessionProvider {
 }
 
 interface AccountRemoteApi {
-    suspend fun signUp(email: String, password: String, displayName: String): AccountSession?
-    suspend fun signIn(email: String, password: String): AccountSession
+    suspend fun requestSignInCode(email: String)
+    suspend fun verifySignInCode(email: String, code: String): AccountSession
     suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountSession
     suspend fun refresh(session: AccountSession): AccountSession
     suspend fun getProfile(accessToken: String): AccountProfile

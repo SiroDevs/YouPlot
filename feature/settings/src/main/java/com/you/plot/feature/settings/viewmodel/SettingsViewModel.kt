@@ -91,13 +91,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun signIn(email: String, password: String) = accountAction {
-        accountRepo.signIn(email, password)
+    fun requestEmailCode(email: String) = accountAction {
+        accountRepo.requestSignInCode(email)
+        _state.update { it.copy(accountCodeEmail = email.trim()) }
     }
 
-    fun signUp(email: String, password: String, displayName: String) = accountAction {
-        val result = accountRepo.signUp(email, password, displayName)
-        _state.update { it.copy(accountNoticeVisible = result.requiresEmailConfirmation) }
+    fun verifyEmailCode(email: String, code: String) = accountAction {
+        accountRepo.verifySignInCode(email, code)
     }
 
     fun signInWithGoogle(idToken: String, nonce: String?) = accountAction {
@@ -112,11 +112,11 @@ class SettingsViewModel @Inject constructor(
     fun deleteAccount() = accountAction { accountRepo.deleteAccount() }
     fun accountAuthenticationFailed() = _state.update { it.copy(accountErrorVisible = true) }
     fun dismissAccountFeedback() = _state.update {
-        it.copy(accountErrorVisible = false, accountNoticeVisible = false)
+        it.copy(accountErrorVisible = false, accountCodeEmail = null)
     }
 
     private fun accountAction(action: suspend () -> Unit) = viewModelScope.launch {
-        _state.update { it.copy(accountBusy = true, accountErrorVisible = false, accountNoticeVisible = false) }
+        _state.update { it.copy(accountBusy = true, accountErrorVisible = false) }
         try {
             action()
         } catch (cancelled: CancellationException) {

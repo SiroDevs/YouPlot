@@ -18,23 +18,20 @@ import javax.inject.Named
 import javax.inject.Singleton
 import org.json.JSONObject
 
-// Calls Supabase Auth, profile RPCs, and account deletion over HTTPS.
+// Calls the YouPlot auth API plus Supabase profile and account services over HTTPS.
 @Singleton
 class SupabaseAccountApi @Inject constructor(
     private val client: HttpClient,
     @Named("supabase_url") private val supabaseUrl: String,
     @Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") private val anonKey: String,
+    @Named("youplot_web_url") private val youPlotWebUrl: String,
 ) : AccountRemoteApi {
-    override suspend fun signUp(email: String, password: String, displayName: String): AccountSession? {
-        val response = request("/auth/v1/signup?redirect_to=youplot://auth/callback", JSONObject()
-            .put("email", email).put("password", password)
-            .put("data", JSONObject().put("display_name", displayName)))
-        if (!response.has("access_token")) return null
-        return parseSession(response)
+    override suspend fun requestSignInCode(email: String) {
+        webAuthRequest("/api/auth/request-code", JSONObject().put("email", email))
     }
 
-    override suspend fun signIn(email: String, password: String): AccountSession = parseSession(
-        request("/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password)),
+    override suspend fun verifySignInCode(email: String, code: String): AccountSession = parseSession(
+        webAuthRequest("/api/auth/verify-code", JSONObject().put("email", email).put("code", code)),
     )
 
     override suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountSession {
@@ -79,6 +76,14 @@ class SupabaseAccountApi @Inject constructor(
         return readResponse(response.status.value, response.bodyAsText())
     }
 
+    private suspend fun webAuthRequest(path: String, body: JSONObject): JSONObject {
+        val response = client.post("${webBaseUrl()}$path") {
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+        }
+        return readResponse(response.status.value, response.bodyAsText())
+    }
+
     private fun io.ktor.client.request.HttpRequestBuilder.headers(accessToken: String) {
         header("apikey", anonKey)
         header(HttpHeaders.Authorization, "Bearer $accessToken")
@@ -90,6 +95,12 @@ class SupabaseAccountApi @Inject constructor(
             endpoint.scheme == "http" && endpoint.host == "10.0.2.2"))
         require(anonKey.isNotBlank()) { "Supabase anon key is not configured." }
         return supabaseUrl.trimEnd('/')
+    }
+
+    private fun webBaseUrl(): String {
+        val endpoint = URI(youPlotWebUrl)
+        require(endpoint.host != null && endpoint.scheme == "https") { "YouPlot web URL is invalid." }
+        return youPlotWebUrl.trimEnd('/')
     }
 }
 
@@ -119,7 +130,9 @@ private fun JSONObject.requiredString(key: String): String = optString(key).take
 
 private fun readResponse(status: Int, text: String): JSONObject {
     if (status !in 200..299) {
-        val message = runCatching { JSONObject(text).optString("msg").ifBlank { JSONObject(text).optString("error_description") } }
+        val message = runCatching { JSONObject(text).optString("msg").ifBlank {
+            JSONObject(text).optString("error_description").ifBlank { JSONObject(text).optString("error") }
+        } }
             .getOrDefault("Account request failed.")
         throw SupabaseAuthException(status, message)
     }

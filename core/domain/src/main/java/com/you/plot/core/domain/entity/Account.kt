@@ -12,8 +12,3 @@ data class AccountSession(
     val expiresAtMillis: Long,
     val profile: AccountProfile,
 )
-
-data class AccountSignUpResult(
-    val requiresEmailConfirmation: Boolean,
-    val profile: AccountProfile?,
-)

@@ -1,12 +1,10 @@
 package com.you.plot.core.data.impls
 
-import android.net.Uri
 import androidx.room.withTransaction
 import com.you.plot.core.database.AppDatabase
 import com.you.plot.core.data.network.SupabaseAuthException
 import com.you.plot.core.domain.entity.AccountProfile
 import com.you.plot.core.domain.entity.AccountSession
-import com.you.plot.core.domain.entity.AccountSignUpResult
 import com.you.plot.core.domain.repos.AccountRemoteApi
 import com.you.plot.core.domain.repos.AccountRepo
 import com.you.plot.core.domain.repos.AccountSessionProvider
@@ -51,17 +49,15 @@ class AccountRepoImpl @Inject constructor(
         }
     }
 
-    override suspend fun signUp(email: String, password: String, displayName: String): AccountSignUpResult {
+    override suspend fun requestSignInCode(email: String) {
         require(email.isValidEmail()) { "Enter a valid email address." }
-        require(password.length >= MIN_PASSWORD_LENGTH) { "Password must be at least 8 characters." }
-        require(displayName.trim().length in 2..MAX_DISPLAY_NAME_LENGTH) { "Name must be 2 to 32 characters." }
-        val session = remoteApi.signUp(email.trim(), password, displayName.trim())
-        if (session != null) saveSession(session)
-        return AccountSignUpResult(session == null, session?.profile)
+        remoteApi.requestSignInCode(email.trim())
     }
 
-    override suspend fun signIn(email: String, password: String): AccountProfile {
-        val session = remoteApi.signIn(email.trim(), password)
+    override suspend fun verifySignInCode(email: String, code: String): AccountProfile {
+        require(email.isValidEmail()) { "Enter a valid email address." }
+        require(EMAIL_CODE_PATTERN.matches(code.trim())) { "Enter the six-digit email code." }
+        val session = remoteApi.verifySignInCode(email.trim(), code.trim())
         saveSession(session)
         return session.profile
     }
@@ -80,20 +76,6 @@ class AccountRepoImpl @Inject constructor(
         val updated = session.copy(profile = session.profile.copy(displayName = cleanName))
         sessionStore.save(updated)
         account.value = updated.profile
-    }
-
-    override suspend fun completeAuthCallback(uri: String) {
-        val callback = Uri.parse(uri)
-        require(callback.scheme == AUTH_SCHEME && callback.host == AUTH_HOST)
-        val query = Uri.parse("https://callback.local/?${callback.encodedFragment.orEmpty()}")
-        val accessToken = callback.getQueryParameter("access_token") ?: query.getQueryParameter("access_token")
-            ?: error("The sign-in link is missing its access token.")
-        val refreshToken = callback.getQueryParameter("refresh_token") ?: query.getQueryParameter("refresh_token")
-            ?: error("The sign-in link is missing its refresh token.")
-        val expiresIn = (callback.getQueryParameter("expires_in") ?: query.getQueryParameter("expires_in"))
-            ?.toLongOrNull() ?: DEFAULT_SESSION_SECONDS
-        val profile = remoteApi.getProfile(accessToken)
-        saveSession(AccountSession(accessToken, refreshToken, System.currentTimeMillis() + expiresIn * 1000L, profile))
     }
 
     override suspend fun signOut() {
@@ -155,11 +137,8 @@ class AccountRepoImpl @Inject constructor(
 
 private fun String.isValidEmail() = EMAIL_PATTERN.matches(trim())
 
-private const val MIN_PASSWORD_LENGTH = 8
 private const val MAX_DISPLAY_NAME_LENGTH = 32
 private const val REFRESH_WINDOW_MILLIS = 60_000L
-private const val DEFAULT_SESSION_SECONDS = 3600L
-private const val AUTH_SCHEME = "youplot"
-private const val AUTH_HOST = "auth"
 private val INVALID_SESSION_STATUSES = setOf(400, 401)
 private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+private val EMAIL_CODE_PATTERN = Regex("^\\d{6}$")

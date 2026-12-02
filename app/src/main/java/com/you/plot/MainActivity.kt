@@ -10,27 +10,14 @@ import com.you.plot.core.designsystem.theme.AppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import com.you.plot.core.data.repos.ThemeRepo
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.you.plot.core.data.repos.PreferencesRepo
 import com.you.plot.core.data.repos.ThemeMode
 import com.you.plot.account.requestGoogleIdToken
-import com.you.plot.core.domain.repos.AccountRepo
-import androidx.lifecycle.lifecycleScope
-import javax.inject.Inject
-import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject lateinit var accountRepo: AccountRepo
-
-    @Inject
-    lateinit var prefsRepo: PreferencesRepo
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        completeAuthIntent(intent)
-
         setContent {
             val themeRepo: ThemeRepo = hiltViewModel()
 
@@ -50,14 +37,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        completeAuthIntent(intent)
-    }
-
-    private fun completeAuthIntent(intent: android.content.Intent?) {
-        val callback = intent?.dataString ?: return
-        lifecycleScope.launch { runCatching { accountRepo.completeAuthCallback(callback) } }
-    }
 }

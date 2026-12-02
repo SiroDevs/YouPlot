@@ -103,8 +103,8 @@ private class RecordingAccountRemoteApi : AccountRemoteApi {
     private val profile = AccountProfile("owner-id", "owner@example.com", "Owner")
     private val session = AccountSession("access-token", "refresh-token", Long.MAX_VALUE, profile)
 
-    override suspend fun signUp(email: String, password: String, displayName: String): AccountSession? = session
-    override suspend fun signIn(email: String, password: String) = session
+    override suspend fun requestSignInCode(email: String) = Unit
+    override suspend fun verifySignInCode(email: String, code: String) = session
     override suspend fun signInWithGoogle(idToken: String, nonce: String?) = session
     override suspend fun refresh(session: AccountSession) = this.session
     override suspend fun getProfile(accessToken: String) = profile
