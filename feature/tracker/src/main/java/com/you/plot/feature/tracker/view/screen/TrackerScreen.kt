@@ -189,6 +189,7 @@ fun TrackerScreen(
                 beaconMedia = state.beaconMedia,
                 isBeaconMediaLoading = state.isBeaconMediaLoading,
                 isBeaconMediaUploading = state.isBeaconMediaUploading,
+                isBeaconGalleryVisibilityUpdating = state.isBeaconGalleryVisibilityUpdating,
                 beaconMediaError = state.beaconMediaError,
                 onPickBeaconPhoto = {
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -197,6 +198,9 @@ fun TrackerScreen(
                 onRefreshBeaconMedia = { viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Refresh) },
                 onDeleteBeaconMedia = { id ->
                     viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.Delete(id))
+                },
+                onSetBeaconGalleryVisibility = { enabled ->
+                    viewModel.onBeaconGalleryEvent(TrackerBeaconGalleryEvent.SetVisibility(enabled))
                 },
                 needsRuntimePermissions = !state.locationPermissionGranted || !state.notificationPermissionGranted,
                 onRequestPermissions = viewModel::showPermissionRationale,

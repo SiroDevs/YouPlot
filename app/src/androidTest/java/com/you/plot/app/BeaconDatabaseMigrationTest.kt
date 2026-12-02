@@ -162,6 +162,7 @@ class BeaconDatabaseMigrationTest {
         assertEquals(1, trackPointDao.getUploadBatch(planId, 1_000L, 1).size)
         assertEquals(50, trackPointDao.getUploadBatch(planId, Long.MAX_VALUE, 50).size)
         assertEquals(51, trackPointDao.getPendingUploadCount(planId))
+        assertEquals(1_000L, trackPointDao.getOldestPendingUploadRecordedAt(planId))
         trackPointDao.clearBeaconAssociation(planId)
         assertEquals(0, trackPointDao.getPendingUploadCount(planId))
         assertEquals(51, countActivityPoints(database, activityId))

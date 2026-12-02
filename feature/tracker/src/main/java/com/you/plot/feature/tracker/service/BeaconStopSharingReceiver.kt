@@ -3,6 +3,7 @@ package com.you.plot.feature.tracker.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.you.plot.core.domain.entity.BeaconRetentionHours
 import com.you.plot.core.domain.usecase.tracker.EndBeaconUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,7 @@ class BeaconStopSharingReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                endBeacon(activityId, DEFAULT_RETENTION_HOURS)
+                endBeacon(activityId, BeaconRetentionHours.DEFAULT)
             } catch (_: Exception) {
                 Unit
             } finally {
@@ -38,4 +39,3 @@ class BeaconStopSharingReceiver : BroadcastReceiver() {
 }
 
 private const val INVALID_ACTIVITY_ID = -1L
-private const val DEFAULT_RETENTION_HOURS = 24

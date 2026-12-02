@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.Route
 import com.you.plot.feature.dashboard.R
+import com.you.plot.core.ui.beacon.BeaconRetentionDialog
 import java.text.DateFormat
 import java.util.Date
 
@@ -41,11 +42,12 @@ fun DashboardBeaconSection(
     routesById: Map<Long, Route>,
     actionActivityId: Long?,
     actionFailed: Boolean,
-    onStop: (Long) -> Unit,
+    onStop: (Long, Int) -> Unit,
     onDelete: (Long) -> Unit,
     onDismissError: () -> Unit,
 ) {
     var deleteTarget by remember { mutableStateOf<BeaconDashboardItem?>(null) }
+    var retentionTarget by remember { mutableStateOf<BeaconDashboardItem?>(null) }
     val now = System.currentTimeMillis()
     val activeItems = items.filter { it.expiresAtMillis > now && it.beaconStatus in ACTIVE_BEACON_STATUSES }
     val pastItems = items.filterNot { it in activeItems }
@@ -59,7 +61,7 @@ fun DashboardBeaconSection(
                     routeName = routesById[item.routeId]?.name,
                     statusLabel = beaconStatusLabel(item, now),
                     isBusy = actionActivityId != null,
-                    onStop = { onStop(item.activityId) },
+                    onStop = { retentionTarget = item },
                     onDelete = null,
                 )
             }
@@ -105,6 +107,16 @@ fun DashboardBeaconSection(
                 TextButton(onClick = { deleteTarget = null }) {
                     Text(stringResource(R.string.dashboard_cancel))
                 }
+            },
+        )
+    }
+
+    retentionTarget?.let { item ->
+        BeaconRetentionDialog(
+            onDismiss = { retentionTarget = null },
+            onSelect = { retentionHours ->
+                retentionTarget = null
+                onStop(item.activityId, retentionHours)
             },
         )
     }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Covers delayed point eligibility, bounded upload batches, and retryable failures.
@@ -23,7 +24,7 @@ class BeaconUploadRepoImplTest {
             remoteApi,
         )
 
-        assertEquals(BeaconFlushResult.DRAINED, repo.flush(TEST_ACTIVITY_ID))
+        assertEquals(BeaconFlushResult.Drained, repo.flush(TEST_ACTIVITY_ID))
         assertEquals(listOf(50, 1), remoteApi.batches.map { it.size })
         assertEquals((1L..51L).toList(), remoteApi.batches.flatten().map { it.sequence })
         assertEquals(51L, beaconDao.beacon?.lastUploadedSequence)
@@ -42,7 +43,9 @@ class BeaconUploadRepoImplTest {
             remoteApi,
         )
 
-        assertEquals(BeaconFlushResult.WAITING_FOR_DELAY, repo.flush(TEST_ACTIVITY_ID))
+        val result = repo.flush(TEST_ACTIVITY_ID)
+        assertTrue(result is BeaconFlushResult.WaitingForDelay)
+        assertTrue((result as BeaconFlushResult.WaitingForDelay).delayMillis in 1L..60_000L)
         assertEquals(0, remoteApi.batches.size)
         assertEquals(1, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
     }
@@ -77,7 +80,7 @@ class BeaconUploadRepoImplTest {
         val beaconDao = FakeBeaconDao(testLiveBeacon())
         val repo = BeaconUploadRepoImpl(beaconDao, trackPoints, remoteApi)
 
-        assertEquals(BeaconFlushResult.DRAINED, repo.flush(TEST_ACTIVITY_ID))
+        assertEquals(BeaconFlushResult.Drained, repo.flush(TEST_ACTIVITY_ID))
         assertEquals(0, trackPoints.getPendingUploadCount(TEST_PLAN_ID))
         assertEquals(1L, beaconDao.beacon?.lastUploadedSequence)
     }

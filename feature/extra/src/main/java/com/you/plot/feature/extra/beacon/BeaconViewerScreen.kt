@@ -1,6 +1,5 @@
 package com.you.plot.feature.extra.beacon
 
-import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -34,7 +33,7 @@ import com.you.plot.feature.extra.R
 // Opens the existing live viewer in an origin-restricted in-app WebView.
 @Composable
 fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
-    val baseOrigin = remember(webAppUrl) { safeWebOrigin(webAppUrl) }
+    val baseOrigin = remember(webAppUrl) { BeaconViewerUrlPolicy.allowedOrigin(webAppUrl) }
     val input = rememberSaveable { mutableStateOf("") }
     val viewerUrl = rememberSaveable { mutableStateOf<String?>(null) }
     val error = rememberSaveable { mutableStateOf(false) }
@@ -72,7 +71,7 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
                 Text(stringResource(R.string.beacon_viewer_description))
                 OutlinedTextField(
                     value = input.value,
-                    onValueChange = { input.value = it.take(MAX_LINK_LENGTH); error.value = false },
+                    onValueChange = { input.value = it.take(BeaconViewerUrlPolicy.MAX_LINK_LENGTH); error.value = false },
                     label = { Text(stringResource(R.string.beacon_viewer_link_label)) },
                     placeholder = { Text(stringResource(R.string.beacon_viewer_link_placeholder)) },
                     singleLine = true,
@@ -80,7 +79,7 @@ fun BeaconViewerScreen(webAppUrl: String, onBack: () -> Unit) {
                 )
                 if (error.value) Text(stringResource(R.string.beacon_viewer_invalid_link))
                 Button(onClick = {
-                    viewerUrl.value = validateBeaconUrl(input.value, baseOrigin)
+                    viewerUrl.value = BeaconViewerUrlPolicy.validateLink(input.value, baseOrigin)
                     error.value = viewerUrl.value == null
                     loadFailed.value = false
                     loading.value = viewerUrl.value != null
@@ -135,7 +134,7 @@ private fun restrictedClient(
     onLoadFailure: () -> Unit,
 ) = object : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
-        !isBeaconPath(request.url, origin)
+        !BeaconViewerUrlPolicy.allowsNavigation(request.url, origin)
 
     override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) = onLoadStarted()
 
@@ -145,33 +144,3 @@ private fun restrictedClient(
         if (request.isForMainFrame) onLoadFailure()
     }
 }
-
-// Accepts only HTTPS origins, with emulator-local HTTP for development.
-private fun safeWebOrigin(value: String): String? {
-    val uri = Uri.parse(value.trim())
-    val localHttp = uri.scheme == "http" && uri.host in setOf("10.0.2.2", "localhost")
-    if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null) return null
-    if (uri.scheme != "https" && !localHttp) return null
-    if (uri.path.orEmpty().isNotEmpty() && uri.path != "/") return null
-    return "${uri.scheme}://${uri.host}${if (uri.port > 0) ":${uri.port}" else ""}"
-}
-
-// Requires a same-origin link containing one valid beacon slug.
-private fun validateBeaconUrl(value: String, origin: String): String? {
-    val uri = Uri.parse(value.trim())
-    if (uri.userInfo != null || uri.query != null || uri.fragment != null) return null
-    if (originOf(uri) != origin || !isBeaconPath(uri, origin)) return null
-    return uri.toString()
-}
-
-// Checks whether a navigation target remains on the supported beacon route.
-private fun isBeaconPath(uri: Uri, origin: String): Boolean = originOf(uri) == origin &&
-    BEACON_PATH.matches(uri.path.orEmpty()) && uri.query == null && uri.fragment == null
-
-// Returns the normalized origin components used by the WebView allowlist.
-private fun originOf(uri: Uri): String? = uri.host?.let {
-    "${uri.scheme}://$it${if (uri.port > 0) ":${uri.port}" else ""}"
-}
-
-private const val MAX_LINK_LENGTH = 512
-private val BEACON_PATH = Regex("/b/[A-Za-z0-9_-]{22}")

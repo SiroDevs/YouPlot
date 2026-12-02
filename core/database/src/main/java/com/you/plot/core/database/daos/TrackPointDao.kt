@@ -32,6 +32,13 @@ interface TrackPointDao {
     @Query("SELECT COUNT(*) FROM track_points WHERE beaconPlanId = :planId AND hidden = 0 AND uploadedAtMillis IS NULL")
     suspend fun getPendingUploadCount(planId: Long): Int
 
+    @Query(
+        "SELECT MIN(recordedAtMillis) FROM track_points WHERE beaconPlanId = :planId " +
+            "AND hidden = 0 AND uploadedAtMillis IS NULL",
+    )
+    // Finds the next point whose privacy delay has not expired.
+    suspend fun getOldestPendingUploadRecordedAt(planId: Long): Long?
+
     @Query("UPDATE track_points SET uploadedAtMillis = :uploadedAtMillis " +
         "WHERE beaconPlanId = :planId AND beaconSequence IN (:sequences)")
     suspend fun markUploaded(planId: Long, sequences: List<Long>, uploadedAtMillis: Long)

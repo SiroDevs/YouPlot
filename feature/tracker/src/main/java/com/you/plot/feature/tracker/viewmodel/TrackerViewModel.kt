@@ -174,7 +174,9 @@ class TrackerViewModel @Inject constructor(
     }
 
     // Ends link sharing for the active activity.
-    fun endBeacon() = withActivityId { chatCoordinator.end(it, viewModelScope, _state) }
+    fun endBeacon(retentionHours: Int) = withActivityId {
+        chatCoordinator.end(it, retentionHours, viewModelScope, _state)
+    }
     // Rotates the viewer link while keeping the beacon active.
     fun resetBeaconLink() = withActivityId { chatCoordinator.resetLink(it, viewModelScope, _state) }
 

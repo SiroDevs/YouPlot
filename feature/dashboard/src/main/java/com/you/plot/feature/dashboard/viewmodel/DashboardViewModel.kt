@@ -61,8 +61,8 @@ class DashboardViewModel @Inject constructor(
     fun setPlanFilter(filter: PlanFilter) = _state.update { it.copy(planFilter = filter) }
 
     // Stops live sharing while retaining the replay for the normal window.
-    fun stopBeacon(activityId: Long) = runBeaconAction(activityId) {
-        endBeaconUseCase(activityId)
+    fun stopBeacon(activityId: Long, retentionHours: Int) = runBeaconAction(activityId) {
+        endBeaconUseCase(activityId, retentionHours)
     }
 
     // Deletes the remote link and local credentials after owner confirmation.

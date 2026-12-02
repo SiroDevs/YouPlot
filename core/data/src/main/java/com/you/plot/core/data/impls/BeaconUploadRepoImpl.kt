@@ -27,17 +27,21 @@ class BeaconUploadRepoImpl @Inject constructor(
     }
 
     private suspend fun flushPendingPoints(activityId: Long): BeaconFlushResult {
-        val beacon = beaconDao.getByActivityId(activityId) ?: return BeaconFlushResult.ENDED
-        if (beacon.status != LIVE_STATUS) return BeaconFlushResult.PAUSED
+        val beacon = beaconDao.getByActivityId(activityId) ?: return BeaconFlushResult.Ended
+        if (beacon.status != LIVE_STATUS) return BeaconFlushResult.Paused
         while (true) {
             val cutoff = System.currentTimeMillis() - beacon.delaySeconds * MILLIS_PER_SECOND
             val batch = trackPointDao.getUploadBatch(beacon.planId, cutoff, UPLOAD_BATCH_SIZE)
             if (batch.isEmpty()) {
-                return if (trackPointDao.getPendingUploadCount(beacon.planId) > 0) {
-                    BeaconFlushResult.WAITING_FOR_DELAY
-                } else {
-                    BeaconFlushResult.DRAINED
+                if (trackPointDao.getPendingUploadCount(beacon.planId) == 0) {
+                    return BeaconFlushResult.Drained
                 }
+                val oldestPending = trackPointDao.getOldestPendingUploadRecordedAt(beacon.planId)
+                    ?: return BeaconFlushResult.Drained
+                val nextEligibleAt = oldestPending + beacon.delaySeconds * MILLIS_PER_SECOND
+                val delayMillis = (nextEligibleAt - System.currentTimeMillis())
+                    .coerceAtLeast(MIN_RECHECK_DELAY_MS)
+                return BeaconFlushResult.WaitingForDelay(delayMillis)
             }
 
             val uploadPoints = batch.map { it.toUploadPoint(beacon.showSpeed) }
@@ -45,7 +49,7 @@ class BeaconUploadRepoImpl @Inject constructor(
                 remoteApi.uploadPoints(beacon.remoteId, uploadPoints)
             } catch (exception: BeaconApiException) {
                 when {
-                    exception.statusCode == HTTP_CONFLICT -> return BeaconFlushResult.PAUSED
+                    exception.statusCode == HTTP_CONFLICT -> return BeaconFlushResult.Paused
                     exception.statusCode == HTTP_GONE -> return markEnded(beacon.planId)
                     exception.statusCode == HTTP_UNAUTHORIZED -> throw exception
                     exception.statusCode == HTTP_TOO_MANY_REQUESTS ||
@@ -64,7 +68,7 @@ class BeaconUploadRepoImpl @Inject constructor(
     // Marks the local beacon ended after the server rejects its owner session.
     private suspend fun markEnded(planId: Long): BeaconFlushResult {
         beaconDao.markEnded(planId, System.currentTimeMillis())
-        return BeaconFlushResult.ENDED
+        return BeaconFlushResult.Ended
     }
 }
 
@@ -85,6 +89,7 @@ private fun com.you.plot.core.database.model.TrackPointEntity.toUploadPoint(show
 private const val LIVE_STATUS = "live"
 private const val UPLOAD_BATCH_SIZE = 50
 private const val MILLIS_PER_SECOND = 1_000L
+private const val MIN_RECHECK_DELAY_MS = 1_000L
 private const val HTTP_REQUEST_TIMEOUT = 408
 private const val HTTP_TOO_MANY_REQUESTS = 429
 private const val HTTP_UNAUTHORIZED = 401

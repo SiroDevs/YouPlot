@@ -9,7 +9,6 @@ import com.you.plot.core.domain.entity.BeaconUploadPoint
 import com.you.plot.core.domain.repos.AccountSessionProvider
 import com.you.plot.core.domain.repos.BeaconRemoteApi
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -32,7 +31,7 @@ class BeaconApiImpl @Inject constructor(
     private val httpClient: HttpClient,
     private val sessionProvider: AccountSessionProvider,
     @Named("supabase_url") private val supabaseUrl: String,
-    @Named("supabase_anon_key") private val anonKey: String,
+    @Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") private val anonKey: String,
     @Named("youplot_web_url") private val webUrl: String,
 ) : BeaconRemoteApi {
     override suspend fun create(clientRef: String, request: BeaconCreateRequest): BeaconCredentials {
@@ -61,9 +60,10 @@ class BeaconApiImpl @Inject constructor(
 
     override suspend fun getLastSequence(beaconId: String): Long {
         require(beaconId.isUuid())
-        val url = "/rest/v1/beacons?select=last_seq&id=eq.$beaconId&limit=1"
-        val payload = JSONArray(authorizedRequest { token -> get(url, token) })
-        return if (payload.length() == 0) 0L else payload.getJSONObject(0).optLong("last_seq")
+        val response = JSONObject(authorizedRequest { token ->
+            post("/functions/v1/beacon-state", token, JSONObject().put("beacon_id", beaconId))
+        })
+        return response.optLong("last_seq", -1L).also { check(it >= 0L) }
     }
 
     override suspend fun resetLink(beaconId: String): BeaconShareLink {
@@ -99,6 +99,16 @@ class BeaconApiImpl @Inject constructor(
         check(response.optString("status") in BEACON_STATUSES)
     }
 
+    // Changes the public gallery state through the account-authorized endpoint.
+    override suspend fun setGalleryVisibility(beaconId: String, enabled: Boolean) {
+        val response = JSONObject(authorizedRequest { token ->
+            post("/functions/v1/beacon-state", token, JSONObject()
+                .put("beacon_id", beaconId)
+                .put("gallery_enabled", enabled))
+        })
+        check(response.has("gallery_enabled") && response.optBoolean("gallery_enabled") == enabled)
+    }
+
     override suspend fun end(beaconId: String, retentionHours: Int): Long? {
         require(retentionHours in RETENTION_HOURS)
         val response = JSONObject(authorizedRequest { token ->
@@ -125,9 +135,6 @@ class BeaconApiImpl @Inject constructor(
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
-
-    private suspend fun get(path: String, token: String): HttpResponse =
-        httpClient.get("${baseUrl()}$path") { headers(token) }
 
     private suspend fun authorizedRequest(request: suspend (String) -> HttpResponse): String {
         var response = request(sessionProvider.requireAccessToken())

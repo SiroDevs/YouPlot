@@ -114,24 +114,29 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
     override suspend fun insertAll(points: List<TrackPointEntity>) = points.map { insert(it) }
 
     // Returns visible, delayed-eligible rows in sequence order.
-    override suspend fun getUploadBatch(activityId: Long, cutoffMillis: Long, limit: Int) = points
+    override suspend fun getUploadBatch(planId: Long, cutoffMillis: Long, limit: Int) = points
         .filter {
-            it.beaconPlanId == activityId && !it.hidden && it.uploadedAtMillis == null &&
+            it.beaconPlanId == planId && !it.hidden && it.uploadedAtMillis == null &&
                 it.recordedAtMillis <= cutoffMillis
         }
         .sortedBy { it.beaconSequence }
         .take(limit)
 
     // Counts every visible pending point, including delayed points.
-    override suspend fun getPendingUploadCount(activityId: Long) = points.count {
-        it.beaconPlanId == activityId && !it.hidden && it.uploadedAtMillis == null
+    override suspend fun getPendingUploadCount(planId: Long) = points.count {
+        it.beaconPlanId == planId && !it.hidden && it.uploadedAtMillis == null
     }
 
+    // Returns the oldest point that is still eligible for beacon upload.
+    override suspend fun getOldestPendingUploadRecordedAt(planId: Long) = points
+        .filter { it.beaconPlanId == planId && !it.hidden && it.uploadedAtMillis == null }
+        .minOfOrNull { it.recordedAtMillis }
+
     // Marks the acknowledged sequence set as uploaded.
-    override suspend fun markUploaded(activityId: Long, sequences: List<Long>, uploadedAtMillis: Long) {
+    override suspend fun markUploaded(planId: Long, sequences: List<Long>, uploadedAtMillis: Long) {
         points.indices.forEach { index ->
             val point = points[index]
-            if (point.beaconPlanId == activityId && point.beaconSequence in sequences) {
+            if (point.beaconPlanId == planId && point.beaconSequence in sequences) {
                 points[index] = point.copy(uploadedAtMillis = uploadedAtMillis)
             }
         }
@@ -148,9 +153,9 @@ internal class FakeTrackPointDao(val points: MutableList<TrackPointEntity>) : Tr
     }
 
     // Clears beacon upload metadata while retaining activity breadcrumbs.
-    override suspend fun clearBeaconAssociation(activityId: Long) {
+    override suspend fun clearBeaconAssociation(planId: Long) {
         points.indices.forEach { index ->
-            if (points[index].beaconPlanId == activityId) {
+            if (points[index].beaconPlanId == planId) {
                 points[index] = points[index].copy(
                     beaconActivityId = null,
                     beaconPlanId = null,
@@ -187,6 +192,9 @@ internal class RecordingBeaconRemoteApi : BeaconRemoteApi {
 
     // Accepts state updates without network access.
     override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
+
+    // Accepts gallery visibility changes without network access.
+    override suspend fun setGalleryVisibility(beaconId: String, enabled: Boolean) = Unit
 
     // Accepts stats-only updates without changing beacon state.
     override suspend fun updateStats(beaconId: String, stats: BeaconStats) = Unit

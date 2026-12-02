@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 // Owns signed-in account flows and refreshes encrypted Supabase sessions.
 @Singleton
@@ -95,19 +97,12 @@ class AccountRepoImpl @Inject constructor(
     }
 
     override suspend fun signOut() {
-        sessionStore.clear()
-        clearLocalBeaconData()
-        account.value = null
+        clearLocalAccountState()
     }
 
     override suspend fun deleteAccount() {
         remoteApi.deleteAccount(requireAccessToken())
-        database.withTransaction {
-            database.beaconDao().deleteAll()
-            database.trackPointDao().clearAllBeaconAssociations()
-        }
-        sessionStore.clear()
-        account.value = null
+        clearLocalAccountState()
     }
 
     override suspend fun requireAccessToken(forceRefresh: Boolean): String = refreshMutex.withLock {
@@ -125,9 +120,7 @@ class AccountRepoImpl @Inject constructor(
         } catch (exception: Exception) {
             if (exception is CancellationException) throw exception
             if (exception is SupabaseAuthException && exception.statusCode in INVALID_SESSION_STATUSES) {
-                sessionStore.clear()
-                clearLocalBeaconData()
-                account.value = null
+                clearLocalAccountState()
             }
             throw exception
         }
@@ -135,9 +128,21 @@ class AccountRepoImpl @Inject constructor(
 
     private suspend fun saveSession(session: AccountSession) {
         val previous = sessionStore.get()
-        if (previous != null && previous.profile.userId != session.profile.userId) clearLocalBeaconData()
+        if (previous?.profile?.userId != session.profile.userId) clearLocalBeaconData()
         sessionStore.save(session)
         account.value = session.profile
+    }
+
+    private suspend fun clearLocalAccountState() = withContext(NonCancellable) {
+        try {
+            sessionStore.clear()
+        } finally {
+            try {
+                clearLocalBeaconData()
+            } finally {
+                account.value = null
+            }
+        }
     }
 
     private suspend fun clearLocalBeaconData() {

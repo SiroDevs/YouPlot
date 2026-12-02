@@ -2,6 +2,7 @@ package com.you.plot.core.data.network
 
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconChatRealtimeEvent
 import com.you.plot.core.domain.repos.AccountSessionProvider
 import com.you.plot.core.domain.repos.BeaconChatRemoteApi
 import io.ktor.client.HttpClient
@@ -17,6 +18,7 @@ import java.net.URI
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,17 +26,22 @@ import org.json.JSONObject
 @Singleton
 class BeaconChatApiImpl @Inject constructor(
     private val httpClient: HttpClient,
+    private val realtimeClient: SupabaseChatRealtimeClient,
     private val sessionProvider: AccountSessionProvider,
     @param:Named("supabase_url") private val supabaseUrl: String,
-    @param:Named("supabase_anon_key") private val anonKey: String,
+    @param:Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") private val anonKey: String,
 ) : BeaconChatRemoteApi {
+    // Exposes owner chat updates from the private Supabase broadcast channel.
+    override fun observeMessages(slug: String): Flow<BeaconChatRealtimeEvent> = realtimeClient.observe(slug)
+
     override suspend fun getMessages(slug: String): List<BeaconChatMessage> {
         val response = httpClient.post("${baseUrl()}/rest/v1/rpc/get_chat") {
             headers(anonKey)
             contentType(ContentType.Application.Json)
             setBody(JSONObject().put("p_slug", slug).put("p_limit", 50).toString())
         }
-        val payload = runCatching { JSONArray(readResponse(response.status.value, response.bodyAsText())) }
+        val text = readResponse(response.status.value, response.bodyAsText())
+        val payload = runCatching { JSONArray(text) }
             .getOrElse { error("Chat response is invalid.") }
         return (0 until payload.length()).map { parseMessage(payload.getJSONObject(it)) }.reversed()
     }
@@ -95,7 +102,7 @@ class BeaconChatApiImpl @Inject constructor(
     }
 }
 
-private fun parseMessage(value: JSONObject): BeaconChatMessage {
+internal fun parseMessage(value: JSONObject): BeaconChatMessage {
     val kind = value.requiredString("sender_kind")
     val name = value.requiredString("sender_name")
     val body = value.requiredString("body")
@@ -110,7 +117,11 @@ private fun JSONObject.requiredString(key: String): String = optString(key).take
 
 private fun readResponse(status: Int, text: String): String {
     if (status !in 200..299) {
-        val code = runCatching { JSONObject(text).optString("error") }.getOrDefault("chat_unavailable")
+        val response = runCatching { JSONObject(text) }.getOrNull()
+        val code = resolveChatApiErrorCode(
+            response?.optString("error"),
+            response?.optString("message"),
+        )
         throw BeaconApiException(status, code)
     }
     return text

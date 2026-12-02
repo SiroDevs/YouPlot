@@ -8,6 +8,7 @@ object AppConstants {
     const val APP_CREDITS = "© Siro Fits Ke"
     const val SUPPORT_EMAIL = "sirofits@gmail.com"
     const val APP_VERSION = "1.0.2"
+    const val YOUPLOT_WEB_URL = "https://you-plot.vercel.web"
 }
 
 object MapConstants {

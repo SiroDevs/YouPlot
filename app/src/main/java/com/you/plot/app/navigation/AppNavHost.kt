@@ -7,9 +7,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.you.plot.core.common.utils.AppConstants
 import com.you.plot.core.common.utils.Routes
 import com.you.plot.core.data.repos.ThemeRepo
-import com.you.plot.BuildConfig
 import com.you.plot.feature.dashboard.view.screen.DashboardScreen
 import com.you.plot.feature.extra.about.AboutScreen
 import com.you.plot.feature.extra.help.HelpFeedbackScreen
@@ -213,7 +213,7 @@ fun AppNavHost(
         }
 
         composable(Routes.BEACON_VIEWER) {
-            BeaconViewerScreen(webAppUrl = BuildConfig.YouPlotWebUrl, onBack = { navController.popBackStack() })
+            BeaconViewerScreen(webAppUrl = AppConstants.YOUPLOT_WEB_URL, onBack = { navController.popBackStack() })
         }
     }
 }

@@ -101,7 +101,7 @@ class BeaconPublisherTest {
         override suspend fun flush(activityId: Long): BeaconFlushResult {
             flushCount += 1
             failure?.let { throw it }
-            return BeaconFlushResult.DRAINED
+            return BeaconFlushResult.Drained
         }
     }
 

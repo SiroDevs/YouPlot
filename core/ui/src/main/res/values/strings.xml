@@ -22,4 +22,14 @@
     <string name="beacon_form_create_link">Create link</string>
     <string name="beacon_form_use_options">Use these options</string>
     <string name="beacon_form_cancel">Cancel</string>
+    <string name="beacon_retention_title">Stop sharing?</string>
+    <string name="beacon_retention_description">Choose how long viewers can replay this activity.</string>
+    <string name="beacon_retention_one_hour">1 hour</string>
+    <string name="beacon_retention_one_day">24 hours</string>
+    <string name="beacon_retention_seven_days">7 days (recommended)</string>
+    <string name="beacon_retention_keep">Keep for selected period</string>
+    <string name="beacon_retention_delete_title">Delete beacon now?</string>
+    <string name="beacon_retention_delete_message">This immediately removes the share link, trip photos, and beacon data. This cannot be undone.</string>
+    <string name="beacon_retention_delete_now">Delete now</string>
+    <string name="beacon_retention_cancel">Cancel</string>
 </resources>

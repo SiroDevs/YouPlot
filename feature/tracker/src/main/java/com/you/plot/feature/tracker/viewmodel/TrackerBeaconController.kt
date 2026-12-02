@@ -2,9 +2,11 @@ package com.you.plot.feature.tracker.viewmodel
 
 import com.you.plot.core.domain.entity.ActivityActivity
 import com.you.plot.core.domain.entity.BeaconCreateRequest
+import com.you.plot.core.domain.entity.BeaconRetentionHours
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconChatRealtimeEvent
 import com.you.plot.core.domain.repos.BeaconChatRepo
 import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.core.domain.repos.RouteRepo
@@ -86,14 +88,18 @@ class TrackerBeaconController @Inject constructor(
         )
     }
 
-    // Ends sharing and applies the default one-day retention window.
-    suspend fun end(activityId: Long) = endBeacon(activityId, DEFAULT_RETENTION_HOURS)
+    // Ends sharing and applies the selected replay retention window.
+    suspend fun end(activityId: Long, retentionHours: Int = BeaconRetentionHours.DEFAULT) =
+        endBeacon(activityId, retentionHours)
 
     // Rotates the viewer link while the beacon continues publishing.
     suspend fun resetLink(activityId: Long) = resetBeaconLink(activityId)
 
     // Loads recent owner-visible chat messages for the tracker screen.
     suspend fun getChat(activityId: Long): List<BeaconChatMessage> = chatRepo.getMessages(activityId)
+
+    // Observes private chat events for the owner beacon.
+    fun observeChat(activityId: Long): Flow<BeaconChatRealtimeEvent> = chatRepo.observeMessages(activityId)
 
     // Sends a bounded message through the owner's account session.
     suspend fun sendChatMessage(activityId: Long, body: String): BeaconChatMessage =
@@ -108,4 +114,3 @@ class TrackerBeaconController @Inject constructor(
 }
 
 private const val MAX_ALIAS_LENGTH = 32
-private const val DEFAULT_RETENTION_HOURS = 24

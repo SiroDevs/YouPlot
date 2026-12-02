@@ -1,6 +1,7 @@
 package com.you.plot.app.di
 
 import com.you.plot.BuildConfig
+import com.you.plot.core.common.utils.AppConstants
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,10 +22,10 @@ object AppConfigModule {
 
     // Provides the public Supabase key used by Edge Function requests.
     @Provides
-    @Named("supabase_anon_key")
-    fun provideSupabaseAnonKey(): String = BuildConfig.SupabaseAnonKey
+    @Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+    fun provideSupabasePublishableKey(): String = BuildConfig.SupabasePublishableKey
 
     @Provides
     @Named("youplot_web_url")
-    fun provideYouPlotWebUrl(): String = BuildConfig.YouPlotWebUrl
+    fun provideYouPlotWebUrl(): String = AppConstants.YOUPLOT_WEB_URL
 }

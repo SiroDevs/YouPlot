@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,8 +30,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.you.plot.core.domain.entity.BeaconMediaItem
 import com.you.plot.feature.tracker.R
@@ -45,13 +49,16 @@ fun BeaconOwnerGalleryControls(
     media: List<BeaconMediaItem>,
     isLoading: Boolean,
     isUploading: Boolean,
+    isVisibilityUpdating: Boolean,
     error: String?,
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: (String) -> Unit,
+    onSetVisibility: (Boolean) -> Unit,
 ) {
     var deleteId by remember { mutableStateOf<String?>(null) }
+    val galleryVisibilityLabel = stringResource(R.string.beacon_gallery_visibility)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(3.dp),
@@ -60,6 +67,17 @@ fun BeaconOwnerGalleryControls(
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.beacon_gallery_title), style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.beacon_gallery_visibility), Modifier.weight(1f))
+                Switch(
+                    checked = beacon.galleryEnabled,
+                    onCheckedChange = onSetVisibility,
+                    enabled = beacon.status != "ended" && !isVisibilityUpdating,
+                    modifier = Modifier.semantics {
+                        contentDescription = galleryVisibilityLabel
+                    },
+                )
+            }
             if (beacon.status != "ended") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onPickPhoto, enabled = !isUploading) {

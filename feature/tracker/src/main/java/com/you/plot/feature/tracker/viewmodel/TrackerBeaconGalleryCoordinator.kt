@@ -3,6 +3,7 @@ package com.you.plot.feature.tracker.viewmodel
 import android.content.Context
 import android.net.Uri
 import com.you.plot.core.domain.repos.BeaconMediaRepo
+import com.you.plot.core.domain.usecase.tracker.SetBeaconGalleryVisibilityUseCase
 import com.you.plot.feature.tracker.R
 import com.you.plot.feature.tracker.utils.BeaconPhotoProcessor
 import com.you.plot.feature.tracker.utils.TrackerUiState
@@ -18,12 +19,14 @@ sealed interface TrackerBeaconGalleryEvent {
     data object Refresh : TrackerBeaconGalleryEvent
     data class Upload(val uri: Uri, val deleteAfterUpload: Boolean = false) : TrackerBeaconGalleryEvent
     data class Delete(val mediaId: String) : TrackerBeaconGalleryEvent
+    data class SetVisibility(val enabled: Boolean) : TrackerBeaconGalleryEvent
 }
 
 // Handles photo compression, upload progress, and owner gallery actions.
 class TrackerBeaconGalleryCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val mediaRepo: BeaconMediaRepo,
+    private val setGalleryVisibility: SetBeaconGalleryVisibilityUseCase,
 ) {
     fun observe(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) {
         scope.launch { refresh(activityId, state) }
@@ -39,6 +42,7 @@ class TrackerBeaconGalleryCoordinator @Inject constructor(
             TrackerBeaconGalleryEvent.Refresh -> refresh(activityId, state)
             is TrackerBeaconGalleryEvent.Upload -> upload(activityId, event, state)
             is TrackerBeaconGalleryEvent.Delete -> delete(activityId, event.mediaId, state)
+            is TrackerBeaconGalleryEvent.SetVisibility -> setVisibility(activityId, event.enabled, state)
         }
     }
 
@@ -73,6 +77,20 @@ class TrackerBeaconGalleryCoordinator @Inject constructor(
         runAction(state) {
             mediaRepo.delete(activityId, mediaId)
             state.update { current -> current.copy(beaconMedia = current.beaconMedia.filterNot { it.id == mediaId }) }
+        }
+    }
+
+    // Updates the backend before Room changes the switch state.
+    private suspend fun setVisibility(activityId: Long, enabled: Boolean, state: MutableStateFlow<TrackerUiState>) {
+        state.update { it.copy(isBeaconGalleryVisibilityUpdating = true, beaconMediaError = null) }
+        try {
+            setGalleryVisibility(activityId, enabled)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            updateError(state)
+        } finally {
+            state.update { it.copy(isBeaconGalleryVisibilityUpdating = false) }
         }
     }
 

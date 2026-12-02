@@ -9,6 +9,7 @@ import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconLocalState
 import com.you.plot.core.domain.entity.BeaconPublishStatus
+import com.you.plot.core.domain.entity.BeaconRetentionHours
 import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconStats
 import com.you.plot.core.domain.repos.AccountSessionStore
@@ -93,7 +94,15 @@ class BeaconLifecycleRepoImpl @Inject constructor(
         val beacon = requireBeacon(activityId)
         remoteApi.setState(beacon.remoteId, status, stats)
         beaconDao.upsert(beacon.copy(status = status.value, updatedAtMillis = now()))
-        if (status == BeaconPublishStatus.LIVE) beaconFlushScheduler.enqueue(activityId)
+        if (status == BeaconPublishStatus.LIVE) beaconFlushScheduler.enqueueNow(activityId)
+    }
+
+    // Persists gallery visibility only after the server accepts the change.
+    override suspend fun setGalleryVisibility(activityId: Long, enabled: Boolean) {
+        val beacon = requireBeacon(activityId)
+        if (beacon.galleryEnabled == enabled) return
+        remoteApi.setGalleryVisibility(beacon.remoteId, enabled)
+        beaconDao.upsert(beacon.copy(galleryEnabled = enabled, updatedAtMillis = now()))
     }
 
     override suspend fun updateStats(activityId: Long, stats: BeaconStats) {
@@ -105,6 +114,10 @@ class BeaconLifecycleRepoImpl @Inject constructor(
 
     override suspend fun end(activityId: Long, retentionHours: Int) {
         val beacon = requireBeacon(activityId)
+        if (retentionHours == BeaconRetentionHours.DELETE_NOW) {
+            delete(activityId)
+            return
+        }
         val endedAt = now()
         val expiry = remoteApi.end(beacon.remoteId, retentionHours) ?: endedAt
         beaconDao.upsert(beacon.copy(status = "ended", expiresAtMillis = expiry, updatedAtMillis = endedAt))

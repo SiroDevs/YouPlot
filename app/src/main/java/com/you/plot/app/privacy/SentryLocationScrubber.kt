@@ -9,10 +9,10 @@ internal object SentryLocationScrubber {
         "(?i)(^|[._-])(lat|latitude|lon|lng|longitude|coords?|coordinates|location|geo)([._-]|$)",
     )
     private val namedCoordinate = Regex(
-        "(?i)\\b[\"']?(lat(?:itude)?|lon(?:gitude)?|lng)[\"']?\\s*[:=]\\s*[-+]?\\d+(?:\\.\\d+)?",
+        "(?i)\\b[\"']?(lat(?:itude)?|lon(?:gitude)?|lng)[\"']?\\s*[:=]\\s*[-+]?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?",
     )
     private val coordinatePair = Regex(
-        """(?<![\w.])[-+]?(?:[0-8]?\d(?:\.\d+)?|90(?:\.0+)?)\s*,\s*[-+]?(?:1[0-7]\d(?:\.\d+)?|180(?:\.0+)?|[0-9]?\d(?:\.\d+)?)(?![\w.])""",
+        """(?<![\w.])([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\w.])""",
     )
 
     // Sanitizes message, breadcrumb, request, user, and custom context data.
@@ -79,11 +79,25 @@ internal object SentryLocationScrubber {
     // Redacts coordinate pairs and labeled latitude or longitude values.
     private fun redact(value: String?): String? = value?.let(::redactRequired)
 
-    // Redacts coordinate strings.
-    private fun redactRequired(value: String): String = coordinatePair.replace(
+    // Redacts labeled coordinates and valid coordinate pairs.
+    private fun redactRequired(value: String): String = redactCoordinatePairs(
         namedCoordinate.replace(value) { it.groupValues[1] + "=[redacted]" },
-        "[location redacted]",
     )
+
+    // Redacts coordinate pairs written in decimal or exponent notation.
+    private fun redactCoordinatePairs(value: String): String = coordinatePair.replace(value) { match ->
+        val first = match.groupValues[1].toDoubleOrNull()
+        val second = match.groupValues[2].toDoubleOrNull()
+        val isValidCoordinatePair = first != null && second != null && (
+            first in -90.0..90.0 && second in -180.0..180.0 ||
+                first in -180.0..180.0 && second in -90.0..90.0
+            )
+        if (isValidCoordinatePair) {
+            "[location redacted]"
+        } else {
+            match.value
+        }
+    }
 
     // Removes query and fragment data from request URLs.
     private fun redactUrl(value: String?): String? = value

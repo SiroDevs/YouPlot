@@ -194,6 +194,7 @@ private class RecordingBeaconRemoteApi : BeaconRemoteApi {
     var createCalls = 0
     var lastSequence = 0L
     var statsUpdateCalls = 0
+    var galleryVisibility: Boolean? = null
     var endedBeaconId: String? = null
     var retentionHours: Int? = null
     var endCalls = 0
@@ -206,6 +207,8 @@ private class RecordingBeaconRemoteApi : BeaconRemoteApi {
     override suspend fun getLastSequence(beaconId: String) = lastSequence
     override suspend fun resetLink(beaconId: String) = BeaconShareLink("slug", "https://example.com/b/slug")
     override suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?) = Unit
+    // Captures the owner-selected gallery visibility.
+    override suspend fun setGalleryVisibility(beaconId: String, enabled: Boolean) { galleryVisibility = enabled }
     override suspend fun updateStats(beaconId: String, stats: BeaconStats) { statsUpdateCalls++ }
     override suspend fun end(beaconId: String, retentionHours: Int): Long? {
         endCalls++

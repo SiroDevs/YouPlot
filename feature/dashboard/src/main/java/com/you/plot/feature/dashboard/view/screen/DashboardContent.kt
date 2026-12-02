@@ -60,7 +60,7 @@ fun DashboardContent(
     onStartPoints: () -> Unit = {},
     onTrashBin: () -> Unit = {},
     onWatchBeacon: () -> Unit = {},
-    onStopBeacon: (Long) -> Unit = {},
+    onStopBeacon: (Long, Int) -> Unit = { _, _ -> },
     onDeleteBeacon: (Long) -> Unit = {},
     onDismissBeaconError: () -> Unit = {},
 ) {

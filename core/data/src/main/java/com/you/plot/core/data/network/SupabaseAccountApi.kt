@@ -23,7 +23,7 @@ import org.json.JSONObject
 class SupabaseAccountApi @Inject constructor(
     private val client: HttpClient,
     @Named("supabase_url") private val supabaseUrl: String,
-    @Named("supabase_anon_key") private val anonKey: String,
+    @Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") private val anonKey: String,
 ) : AccountRemoteApi {
     override suspend fun signUp(email: String, password: String, displayName: String): AccountSession? {
         val response = request("/auth/v1/signup?redirect_to=youplot://auth/callback", JSONObject()

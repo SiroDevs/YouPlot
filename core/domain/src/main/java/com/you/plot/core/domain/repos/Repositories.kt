@@ -12,6 +12,7 @@ import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconShareLink
 import com.you.plot.core.domain.entity.BeaconChatMessage
+import com.you.plot.core.domain.entity.BeaconChatRealtimeEvent
 import com.you.plot.core.domain.entity.BeaconChatMode
 import com.you.plot.core.domain.entity.BeaconMediaItem
 import com.you.plot.core.domain.entity.BeaconPhotoUpload
@@ -118,6 +119,8 @@ interface BeaconLifecycleRepo {
     fun observeState(activityId: Long): Flow<BeaconLocalState?>
     fun observeDashboard(): Flow<List<BeaconDashboardItem>>
     suspend fun setState(activityId: Long, status: BeaconPublishStatus, stats: BeaconStats?)
+    // Updates public gallery access and the plan-scoped local state.
+    suspend fun setGalleryVisibility(activityId: Long, enabled: Boolean)
     suspend fun updateStats(activityId: Long, stats: BeaconStats)
     suspend fun end(activityId: Long, retentionHours: Int)
     suspend fun delete(activityId: Long)
@@ -129,6 +132,8 @@ interface BeaconRemoteApi {
     suspend fun getLastSequence(beaconId: String): Long
     suspend fun resetLink(beaconId: String): BeaconShareLink
     suspend fun setState(beaconId: String, status: BeaconPublishStatus, stats: BeaconStats?)
+    // Updates viewer access through the authenticated state function.
+    suspend fun setGalleryVisibility(beaconId: String, enabled: Boolean)
     suspend fun updateStats(beaconId: String, stats: BeaconStats)
     suspend fun end(beaconId: String, retentionHours: Int): Long?
     suspend fun uploadPoints(beaconId: String, points: List<BeaconUploadPoint>): Int
@@ -136,6 +141,8 @@ interface BeaconRemoteApi {
 
 // Reads chat and sends owner moderation actions through the account session.
 interface BeaconChatRemoteApi {
+    // Observes server-produced chat updates for one beacon slug.
+    fun observeMessages(slug: String): Flow<BeaconChatRealtimeEvent>
     suspend fun getMessages(slug: String): List<BeaconChatMessage>
     suspend fun sendMessage(slug: String, body: String): BeaconChatMessage
     suspend fun moderate(messageId: String, action: String)
@@ -144,6 +151,8 @@ interface BeaconChatRemoteApi {
 
 // Provides owner chat operations without exposing session tokens to UI code.
 interface BeaconChatRepo {
+    // Observes server-produced chat updates for one tracked activity.
+    fun observeMessages(activityId: Long): Flow<BeaconChatRealtimeEvent>
     suspend fun getMessages(activityId: Long): List<BeaconChatMessage>
     suspend fun sendMessage(activityId: Long, body: String): BeaconChatMessage
     suspend fun moderate(activityId: Long, messageId: String, action: String)
@@ -175,16 +184,20 @@ interface BeaconUploadRepo {
 }
 
 // Reports why a beacon queue flush stopped.
-enum class BeaconFlushResult {
-    DRAINED,
-    WAITING_FOR_DELAY,
-    PAUSED,
-    ENDED,
+sealed interface BeaconFlushResult {
+    data object Drained : BeaconFlushResult
+    data class WaitingForDelay(val delayMillis: Long) : BeaconFlushResult
+    data object Paused : BeaconFlushResult
+    data object Ended : BeaconFlushResult
 }
 
 // Schedules a durable drain when a live activity receives a point.
 interface BeaconFlushScheduler {
     fun enqueue(activityId: Long, initialDelayMs: Long = 0L)
+    // Replaces delayed recovery after a beacon resumes.
+    fun enqueueNow(activityId: Long) = enqueue(activityId)
+    // Appends one pass after the current durable drain.
+    fun enqueueContinuation(activityId: Long, initialDelayMs: Long) = enqueue(activityId, initialDelayMs)
 }
 
 

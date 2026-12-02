@@ -30,7 +30,7 @@ class BeaconMediaApiImpl @Inject constructor(
     private val httpClient: HttpClient,
     private val sessionProvider: AccountSessionProvider,
     @param:Named("supabase_url") private val supabaseUrl: String,
-    @param:Named("supabase_anon_key") private val anonKey: String,
+    @param:Named("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") private val anonKey: String,
 ) : BeaconMediaRemoteApi {
     override suspend fun getMedia(slug: String): List<BeaconMediaItem> {
         val response = httpClient.post("${baseUrl()}/functions/v1/beacon-media-urls") {

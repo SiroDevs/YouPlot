@@ -41,6 +41,7 @@ data class TrackerUiState(
     val beaconMedia: List<BeaconMediaItem> = emptyList(),
     val isBeaconMediaLoading: Boolean = false,
     val isBeaconMediaUploading: Boolean = false,
+    val isBeaconGalleryVisibilityUpdating: Boolean = false,
     val beaconMediaError: String? = null,
     val isLoading: Boolean = true,
     // Permission flow (spec §3.1)

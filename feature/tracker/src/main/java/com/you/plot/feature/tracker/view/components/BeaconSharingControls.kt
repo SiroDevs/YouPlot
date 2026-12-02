@@ -27,6 +27,7 @@ import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.feature.tracker.R
 import com.you.plot.core.ui.R as CoreUiR
 import com.you.plot.core.ui.beacon.BeaconSetupDialog
+import com.you.plot.core.ui.beacon.BeaconRetentionDialog
 import com.you.plot.feature.tracker.utils.TrackerBeaconUiState
 
 // Shows opt-in sharing controls and the broadcaster's current link status.
@@ -39,12 +40,13 @@ fun BeaconSharingControls(
     onCreate: (BeaconSetupPreferences) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onEnd: () -> Unit,
+    onEnd: (Int) -> Unit,
     onResetLink: () -> Unit,
     onShare: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSetup by rememberSaveable { mutableStateOf(false) }
+    var showRetention by rememberSaveable { mutableStateOf(false) }
     val publishStatus = beacon?.publishStatus
 
     Surface(
@@ -99,7 +101,7 @@ fun BeaconSharingControls(
                     }
                 }
                 BeaconResetLinkControl(isLoading = isLoading, onReset = onResetLink)
-                TextButton(onClick = onEnd, enabled = !isLoading) {
+                TextButton(onClick = { showRetention = true }, enabled = !isLoading) {
                     Text(stringResource(R.string.beacon_stop_sharing))
                 }
             }
@@ -116,6 +118,16 @@ fun BeaconSharingControls(
                 showSetup = false
                 onSavePreferences(preferences)
                 onCreate(preferences)
+            },
+        )
+    }
+
+    if (showRetention) {
+        BeaconRetentionDialog(
+            onDismiss = { showRetention = false },
+            onSelect = { retentionHours ->
+                showRetention = false
+                onEnd(retentionHours)
             },
         )
     }

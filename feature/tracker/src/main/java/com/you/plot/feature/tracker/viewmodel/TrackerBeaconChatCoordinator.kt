@@ -2,7 +2,9 @@ package com.you.plot.feature.tracker.viewmodel
 
 import android.content.Context
 import com.you.plot.core.domain.entity.ActivityActivity
+import com.you.plot.core.domain.entity.BeaconChatMessage
 import com.you.plot.core.domain.entity.BeaconChatMode
+import com.you.plot.core.domain.entity.BeaconChatRealtimeEvent
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconSetupPreferences
 import com.you.plot.feature.tracker.R
@@ -12,13 +14,12 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-// Keeps owner chat polling and actions out of the activity tracking ViewModel.
+// Keeps owner chat streaming and actions out of the activity tracking ViewModel.
 class TrackerBeaconChatCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val beaconController: TrackerBeaconController,
@@ -44,39 +45,56 @@ class TrackerBeaconChatCoordinator @Inject constructor(
     ) = runBeaconAction(scope, state) { beaconController.setState(activity, status) }
 
     // Ends owner sharing while preserving the recorded activity.
-    fun end(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) =
-        runBeaconAction(scope, state) { beaconController.end(activityId) }
+    fun end(
+        activityId: Long,
+        retentionHours: Int,
+        scope: CoroutineScope,
+        state: MutableStateFlow<TrackerUiState>,
+    ) = runBeaconAction(scope, state) { beaconController.end(activityId, retentionHours) }
 
     // Rotates the link without changing the live beacon session.
     fun resetLink(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) =
         runBeaconAction(scope, state) { beaconController.resetLink(activityId) }
 
-    // Refreshes chat history while the active tracker screen is open.
+    // Streams private chat events and reloads history whenever the channel reconnects.
     fun observe(activityId: Long, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) {
         refreshJob?.cancel()
         state.update { it.copy(isBeaconChatLoading = true) }
         refreshJob = scope.launch {
-            while (isActive) {
-                runCatching { beaconController.getChat(activityId) }
-                    .onSuccess { messages -> state.update { it.copy(
-                        beaconChatMessages = messages,
-                        beaconChatError = null,
-                        isBeaconChatLoading = false,
-                    ) } }
-                    .onFailure { state.update { it.copy(
-                        beaconChatError = context.getString(R.string.beacon_chat_unavailable),
-                        isBeaconChatLoading = false,
-                    ) } }
-                delay(CHAT_REFRESH_MILLIS)
+            try {
+                beaconController.observeChat(activityId).collect { event ->
+                    when (event) {
+                        BeaconChatRealtimeEvent.Connected -> reloadHistory(activityId, state)
+                        BeaconChatRealtimeEvent.Disconnected -> state.update { it.copy(
+                            beaconChatError = context.getString(R.string.beacon_chat_unavailable),
+                            isBeaconChatLoading = false,
+                        ) }
+                        is BeaconChatRealtimeEvent.MessageReceived -> state.update { current -> current.copy(
+                            beaconChatMessages = mergeMessage(current.beaconChatMessages, event.message),
+                        ) }
+                        is BeaconChatRealtimeEvent.MessageDeleted -> state.update { current -> current.copy(
+                            beaconChatMessages = current.beaconChatMessages.filterNot { it.id == event.messageId },
+                        ) }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                state.update { it.copy(
+                    beaconChatError = context.getString(R.string.beacon_chat_unavailable),
+                    isBeaconChatLoading = false,
+                ) }
             }
         }
     }
 
-    // Sends a message and reloads the conversation after the server confirms it.
+    // Sends a message and inserts the server-confirmed result into the conversation.
     fun send(activityId: Long, body: String, scope: CoroutineScope, state: MutableStateFlow<TrackerUiState>) =
         launchAction(scope, state) {
-            beaconController.sendChatMessage(activityId, body.trim().take(MAX_CHAT_LENGTH))
-            state.update { it.copy(beaconChatMessages = beaconController.getChat(activityId)) }
+            val message = beaconController.sendChatMessage(activityId, body.trim().take(MAX_CHAT_LENGTH))
+            state.update { current -> current.copy(
+                beaconChatMessages = mergeMessage(current.beaconChatMessages, message),
+            ) }
         }
 
     // Refreshes history after a manual request from the owner panel.
@@ -140,8 +158,38 @@ class TrackerBeaconChatCoordinator @Inject constructor(
             state.update { it.copy(isBeaconActionLoading = false) }
         }
     }
+
+    // Replaces stale UI history after the realtime channel joins or reconnects.
+    private suspend fun reloadHistory(activityId: Long, state: MutableStateFlow<TrackerUiState>) {
+        try {
+            val messages = beaconController.getChat(activityId)
+            state.update { current -> current.copy(
+                beaconChatMessages = messages,
+                beaconChatError = null,
+                isBeaconChatLoading = false,
+            ) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            state.update { it.copy(
+                beaconChatError = context.getString(R.string.beacon_chat_unavailable),
+                isBeaconChatLoading = false,
+            ) }
+        }
+    }
+
+    // Merges unique messages and keeps them in chronological order.
+    private fun mergeMessages(
+        current: List<BeaconChatMessage>,
+        updates: List<BeaconChatMessage>,
+    ) = (current + updates).distinctBy { it.id }.sortedBy { it.createdAt }
+
+    // Inserts or replaces one message by server ID.
+    private fun mergeMessage(
+        current: List<BeaconChatMessage>,
+        message: BeaconChatMessage,
+    ) = mergeMessages(current, listOf(message))
 }
 
-private const val CHAT_REFRESH_MILLIS = 15_000L
 private const val MAX_CHAT_LENGTH = 500
 private const val DELETE_ACTION = "delete_message"

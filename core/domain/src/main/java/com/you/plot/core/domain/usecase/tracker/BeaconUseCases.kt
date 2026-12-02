@@ -5,6 +5,7 @@ import com.you.plot.core.domain.entity.BeaconCredentials
 import com.you.plot.core.domain.entity.BeaconDashboardItem
 import com.you.plot.core.domain.entity.BeaconPublishStatus
 import com.you.plot.core.domain.entity.BeaconStats
+import com.you.plot.core.domain.entity.BeaconRetentionHours
 import com.you.plot.core.domain.repos.BeaconLifecycleRepo
 import com.you.plot.core.domain.repos.BeaconUploadRepo
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +67,15 @@ class SetBeaconStateUseCase @Inject constructor(
     ) = beaconLifecycleRepo.setState(activityId, status, stats)
 }
 
+// Changes whether viewers can open the beacon's photo gallery.
+class SetBeaconGalleryVisibilityUseCase @Inject constructor(
+    private val beaconLifecycleRepo: BeaconLifecycleRepo,
+) {
+    // Applies gallery visibility to the remote beacon and local state.
+    suspend operator fun invoke(activityId: Long, enabled: Boolean) =
+        beaconLifecycleRepo.setGalleryVisibility(activityId, enabled)
+}
+
 // Publishes updated activity statistics without changing beacon visibility state.
 class UpdateBeaconStatsUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
@@ -80,7 +90,7 @@ class EndBeaconUseCase @Inject constructor(
     private val beaconLifecycleRepo: BeaconLifecycleRepo,
 ) {
     // Ends remote sharing while retaining its local history row.
-    suspend operator fun invoke(activityId: Long, retentionHours: Int = 24) =
+    suspend operator fun invoke(activityId: Long, retentionHours: Int = BeaconRetentionHours.DEFAULT) =
         beaconLifecycleRepo.end(activityId, retentionHours)
 }
 
