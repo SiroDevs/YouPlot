@@ -12,7 +12,7 @@ import com.you.plot.core.data.impls.BeaconChatRepoImpl
 import com.you.plot.core.data.impls.BeaconMediaRepoImpl
 import com.you.plot.core.data.impls.BeaconUploadRepoImpl
 import com.you.plot.core.data.network.BeaconApiImpl
-import com.you.plot.core.data.network.SupabaseAccountApi
+import com.you.plot.core.data.network.YouPlotAccountApi
 import com.you.plot.core.data.network.BeaconChatApiImpl
 import com.you.plot.core.data.network.BeaconMediaApiImpl
 import com.you.plot.core.data.security.AndroidAccountSessionStore
@@ -55,7 +55,7 @@ abstract class DataModule {
     abstract fun bindAccountSessionStore(impl: AndroidAccountSessionStore): AccountSessionStore
 
     @Binds @Singleton
-    abstract fun bindAccountRemoteApi(impl: SupabaseAccountApi): AccountRemoteApi
+    abstract fun bindAccountRemoteApi(impl: YouPlotAccountApi): AccountRemoteApi
 
     @Binds @Singleton
     abstract fun bindRouteRepo(impl: RouteRepoImpl): RouteRepo

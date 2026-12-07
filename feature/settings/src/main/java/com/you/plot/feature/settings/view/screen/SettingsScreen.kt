@@ -48,7 +48,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     themeRepo: ThemeRepo,
     onBack: () -> Unit,
-    requestGoogleIdToken: suspend () -> Pair<String, String?>,
 ) {
     val state by viewModel.state.collectAsState()
     val theme = themeRepo.selectedTheme
@@ -190,12 +189,9 @@ fun SettingsScreen(
                 state = state,
                 onRequestEmailCode = viewModel::requestEmailCode,
                 onVerifyEmailCode = viewModel::verifyEmailCode,
-                onGoogleSignIn = viewModel::signInWithGoogle,
-                requestGoogleIdToken = requestGoogleIdToken,
                 onSetDisplayName = viewModel::setDisplayName,
                 onSignOut = viewModel::signOut,
                 onDeleteAccount = viewModel::deleteAccount,
-                onAuthFailure = viewModel::accountAuthenticationFailed,
                 onDismissAccountFeedback = viewModel::dismissAccountFeedback,
                 onNotificationsChanged = viewModel::setNotificationsEnabled,
             )

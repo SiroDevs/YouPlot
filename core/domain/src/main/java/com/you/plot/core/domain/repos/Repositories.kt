@@ -76,7 +76,6 @@ interface AccountRepo {
     suspend fun loadAccount()
     suspend fun requestSignInCode(email: String)
     suspend fun verifySignInCode(email: String, code: String): AccountProfile
-    suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountProfile
     suspend fun setDisplayName(displayName: String)
     suspend fun signOut()
     suspend fun deleteAccount()
@@ -95,7 +94,6 @@ interface AccountSessionProvider {
 interface AccountRemoteApi {
     suspend fun requestSignInCode(email: String)
     suspend fun verifySignInCode(email: String, code: String): AccountSession
-    suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountSession
     suspend fun refresh(session: AccountSession): AccountSession
     suspend fun getProfile(accessToken: String): AccountProfile
     suspend fun setDisplayName(accessToken: String, displayName: String)

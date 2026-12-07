@@ -2,7 +2,7 @@ package com.you.plot.core.data.impls
 
 import androidx.room.withTransaction
 import com.you.plot.core.database.AppDatabase
-import com.you.plot.core.data.network.SupabaseAuthException
+import com.you.plot.core.data.network.YouPlotAuthException
 import com.you.plot.core.domain.entity.AccountProfile
 import com.you.plot.core.domain.entity.AccountSession
 import com.you.plot.core.domain.repos.AccountRemoteApi
@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-// Owns signed-in account flows and refreshes encrypted Supabase sessions.
+// Owns signed-in account flows and refreshes encrypted YouPlot sessions.
 @Singleton
 class AccountRepoImpl @Inject constructor(
     private val remoteApi: AccountRemoteApi,
@@ -62,12 +62,6 @@ class AccountRepoImpl @Inject constructor(
         return session.profile
     }
 
-    override suspend fun signInWithGoogle(idToken: String, nonce: String?): AccountProfile {
-        val session = remoteApi.signInWithGoogle(idToken, nonce)
-        saveSession(session)
-        return session.profile
-    }
-
     override suspend fun setDisplayName(displayName: String) {
         val cleanName = displayName.trim()
         require(cleanName.length in 2..MAX_DISPLAY_NAME_LENGTH) { "Name must be 2 to 32 characters." }
@@ -101,7 +95,7 @@ class AccountRepoImpl @Inject constructor(
             refreshed
         } catch (exception: Exception) {
             if (exception is CancellationException) throw exception
-            if (exception is SupabaseAuthException && exception.statusCode in INVALID_SESSION_STATUSES) {
+            if (exception is YouPlotAuthException && exception.statusCode in INVALID_SESSION_STATUSES) {
                 clearLocalAccountState()
             }
             throw exception

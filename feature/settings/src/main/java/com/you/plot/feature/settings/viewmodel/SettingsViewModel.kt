@@ -100,10 +100,6 @@ class SettingsViewModel @Inject constructor(
         accountRepo.verifySignInCode(email, code)
     }
 
-    fun signInWithGoogle(idToken: String, nonce: String?) = accountAction {
-        accountRepo.signInWithGoogle(idToken, nonce)
-    }
-
     fun setDisplayName(displayName: String) = accountAction {
         accountRepo.setDisplayName(displayName)
     }

@@ -11,7 +11,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import com.you.plot.core.data.repos.ThemeRepo
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.you.plot.core.data.repos.ThemeMode
-import com.you.plot.account.requestGoogleIdToken
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -29,10 +28,7 @@ class MainActivity : ComponentActivity() {
             }
 
             AppTheme(useDarkTheme = isDarkTheme) {
-                AppNavHost(
-                    themeRepo = themeRepo,
-                    requestGoogleIdToken = { requestGoogleIdToken(this@MainActivity, BuildConfig.GoogleWebClientId) },
-                )
+                AppNavHost(themeRepo = themeRepo)
             }
         }
     }

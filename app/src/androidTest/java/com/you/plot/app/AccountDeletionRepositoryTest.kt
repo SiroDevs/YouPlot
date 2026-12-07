@@ -105,7 +105,6 @@ private class RecordingAccountRemoteApi : AccountRemoteApi {
 
     override suspend fun requestSignInCode(email: String) = Unit
     override suspend fun verifySignInCode(email: String, code: String) = session
-    override suspend fun signInWithGoogle(idToken: String, nonce: String?) = session
     override suspend fun refresh(session: AccountSession) = this.session
     override suspend fun getProfile(accessToken: String) = profile
     override suspend fun setDisplayName(accessToken: String, displayName: String) = Unit

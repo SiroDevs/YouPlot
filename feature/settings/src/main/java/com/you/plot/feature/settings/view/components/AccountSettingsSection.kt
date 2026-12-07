@@ -28,8 +28,6 @@ fun AccountSettingsSection(
     state: SettingsUiState,
     onRequestEmailCode: (String) -> Unit,
     onVerifyEmailCode: (String, String) -> Unit,
-    onGoogleSignIn: (String, String?) -> Unit,
-    requestGoogleIdToken: suspend () -> Pair<String, String?>,
     onSetDisplayName: (String) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -78,9 +76,6 @@ fun AccountSettingsSection(
         onDismiss = { showAccessDialog = false; onDismissAccountFeedback() },
         onRequestEmailCode = onRequestEmailCode,
         onVerifyEmailCode = onVerifyEmailCode,
-        onGoogleSignIn = onGoogleSignIn,
-        requestGoogleIdToken = requestGoogleIdToken,
-        onAuthFailure = onAuthFailure,
         onChangeEmail = onDismissAccountFeedback,
     )
     if (showNameDialog) DisplayNameDialog(

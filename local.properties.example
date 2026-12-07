@@ -6,5 +6,6 @@
 # header note.
 #Fri Apr 24 13:07:53 EAT 2026
 sdk.dir=/Users/sirodaves/Developer/Android/Sdk
+
 SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_PUBLISHABLE_KEY=

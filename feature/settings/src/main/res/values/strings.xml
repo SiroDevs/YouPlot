@@ -54,7 +54,6 @@
     <string name="settings_account_verify_code">Verify and continue</string>
     <string name="settings_account_resend_code">Resend code</string>
     <string name="settings_account_change_email">Use a different email</string>
-    <string name="settings_account_google">Continue with Google</string>
     <string name="settings_account_error">Account request failed. Check your details and connection, then try again.</string>
     <string name="settings_account_confirm_delete">Delete account</string>
     <string name="settings_account_cancel">Cancel</string>
