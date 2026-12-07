@@ -98,6 +98,7 @@ interface AccountRemoteApi {
     suspend fun getProfile(accessToken: String): AccountProfile
     suspend fun setDisplayName(accessToken: String, displayName: String)
     suspend fun deleteAccount(accessToken: String)
+    suspend fun logout(refreshToken: String)
 }
 
 // Persists a full-fidelity breadcrumb for an activity.

@@ -73,7 +73,9 @@ class AccountRepoImpl @Inject constructor(
     }
 
     override suspend fun signOut() {
+        val refreshToken = sessionStore.get()?.refreshToken
         clearLocalAccountState()
+        if (refreshToken != null) revokeRemoteSession(refreshToken)
     }
 
     override suspend fun deleteAccount() {
@@ -99,6 +101,17 @@ class AccountRepoImpl @Inject constructor(
                 clearLocalAccountState()
             }
             throw exception
+        }
+    }
+
+    // Revokes the server session after local sign-out, ignoring network failures.
+    private suspend fun revokeRemoteSession(refreshToken: String) {
+        try {
+            remoteApi.logout(refreshToken)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
         }
     }
 

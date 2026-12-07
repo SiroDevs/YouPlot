@@ -50,6 +50,25 @@ class AccountDeletionRepositoryTest {
         database.close()
     }
 
+    @Test
+    fun signOutRevokesServerSessionAndClearsLocalState() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+        val sessionStore = RecordingSessionStore()
+        val remoteApi = RecordingAccountRemoteApi()
+        val repository = AccountRepoImpl(remoteApi, sessionStore, database)
+
+        repository.loadAccount()
+        repository.signOut()
+
+        assertEquals("refresh-token", remoteApi.loggedOutRefreshToken)
+        assertNull(sessionStore.session)
+        assertNull(repository.observeAccount().first())
+        database.close()
+    }
+
     private suspend fun insertActivity(database: AppDatabase): Pair<Long, Long> {
         val routeId = database.routeDao().insertRoute(RouteEntity(
             name = "Test route", description = "", sportType = SportType.RUNNING,
@@ -100,6 +119,7 @@ private class RecordingSessionStore : AccountSessionStore {
 
 private class RecordingAccountRemoteApi : AccountRemoteApi {
     var deletedAccessToken: String? = null
+    var loggedOutRefreshToken: String? = null
     private val profile = AccountProfile("owner-id", "owner@example.com", "Owner")
     private val session = AccountSession("access-token", "refresh-token", Long.MAX_VALUE, profile)
 
@@ -109,4 +129,5 @@ private class RecordingAccountRemoteApi : AccountRemoteApi {
     override suspend fun getProfile(accessToken: String) = profile
     override suspend fun setDisplayName(accessToken: String, displayName: String) = Unit
     override suspend fun deleteAccount(accessToken: String) { deletedAccessToken = accessToken }
+    override suspend fun logout(refreshToken: String) { loggedOutRefreshToken = refreshToken }
 }

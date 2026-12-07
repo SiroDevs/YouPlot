@@ -51,6 +51,10 @@ class YouPlotAccountApi @Inject constructor(
         responseObject(delete("/api/auth/account", accessToken))
     }
 
+    override suspend fun logout(refreshToken: String) {
+        post("/api/auth/logout", JSONObject().put("refreshToken", refreshToken))
+    }
+
     private suspend fun post(path: String, body: JSONObject): JSONObject = responseObject(
         client.post("${baseUrl()}$path") {
             contentType(ContentType.Application.Json)
